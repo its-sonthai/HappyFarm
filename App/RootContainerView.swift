@@ -18,6 +18,7 @@ struct RootContainerView: View {
             storageOpenSignal: store.storageOpenSignal,
             marketOpenSignal: store.marketOpenSignal,
             settingsOpenSignal: store.settingsOpenSignal,
+            offlineSummary: store.offlineSummary,
             preferences: store.preferences,
             toastMessage: store.toastMessage,
             toastIsError: store.toastIsError,
@@ -41,6 +42,9 @@ struct RootContainerView: View {
             },
             onResetFarm: {
                 store.resetFarm()
+            },
+            onDismissOfflineSummary: {
+                store.dismissOfflineSummary()
             }
         )
         .task(id: scenePhase) {

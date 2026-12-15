@@ -16,6 +16,7 @@ public struct MainFarmView: View {
     public let storageOpenSignal: Int
     public let marketOpenSignal: Int
     public let settingsOpenSignal: Int
+    public let offlineSummary: OfflineProgressSummary?
     public let preferences: FarmPreferences
     public let toastMessage: String?
     public let toastIsError: Bool
@@ -27,6 +28,7 @@ public struct MainFarmView: View {
     public let onRecenterCamera: () -> Void
     public let onSaveNow: () -> Void
     public let onResetFarm: () -> Void
+    public let onDismissOfflineSummary: () -> Void
 
     @State private var showSeedShop = false
     @State private var showAnimalShop = false
@@ -51,6 +53,7 @@ public struct MainFarmView: View {
         storageOpenSignal: Int = 0,
         marketOpenSignal: Int = 0,
         settingsOpenSignal: Int = 0,
+        offlineSummary: OfflineProgressSummary? = nil,
         preferences: FarmPreferences,
         toastMessage: String?,
         toastIsError: Bool,
@@ -60,7 +63,8 @@ public struct MainFarmView: View {
         onDismissSelection: @escaping () -> Void,
         onRecenterCamera: @escaping () -> Void,
         onSaveNow: @escaping () -> Void = {},
-        onResetFarm: @escaping () -> Void = {}
+        onResetFarm: @escaping () -> Void = {},
+        onDismissOfflineSummary: @escaping () -> Void = {}
     ) {
         self.state = state
         self.catalog = catalog
@@ -73,6 +77,7 @@ public struct MainFarmView: View {
         self.storageOpenSignal = storageOpenSignal
         self.marketOpenSignal = marketOpenSignal
         self.settingsOpenSignal = settingsOpenSignal
+        self.offlineSummary = offlineSummary
         self.preferences = preferences
         self.toastMessage = toastMessage
         self.toastIsError = toastIsError
@@ -83,6 +88,7 @@ public struct MainFarmView: View {
         self.onRecenterCamera = onRecenterCamera
         self.onSaveNow = onSaveNow
         self.onResetFarm = onResetFarm
+        self.onDismissOfflineSummary = onDismissOfflineSummary
     }
 
     private var language: AppLanguage { state.player.language }
@@ -344,7 +350,17 @@ public struct MainFarmView: View {
             .animation(.easeInOut(duration: 0.22), value: toastMessage)
             .animation(.easeInOut(duration: 0.22), value: activeTool)
             .animation(.easeInOut(duration: 0.25), value: state.player.ftueStep)
+
+            if let offlineSummary {
+                WelcomeBackBanner(
+                    summary: offlineSummary,
+                    language: language,
+                    onDismiss: onDismissOfflineSummary
+                )
+                .transition(.opacity.combined(with: .scale(scale: 0.94)))
+            }
         }
+        .animation(.easeInOut(duration: 0.24), value: offlineSummary)
         .onChange(of: storageOpenSignal) { _, newValue in
             if newValue > 0 { showStorage = true }
         }

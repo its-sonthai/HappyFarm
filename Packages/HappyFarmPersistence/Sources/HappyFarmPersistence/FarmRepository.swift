@@ -27,12 +27,15 @@ public struct FarmSaveEnvelope: Codable, Equatable, Sendable {
     }
 
     public func decodeState() throws -> FarmState {
-        guard Self.fnv1a64(payload) == checksum else {
-            throw FarmPersistenceError.checksumMismatch
-        }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(FarmState.self, from: payload)
+        try FarmStateMigrator.decodeAndMigrate(envelope: self)
+    }
+
+    public var checksumHex: String {
+        String(format: "%016llx", checksum)
+    }
+
+    public static func checksum(fromHex hex: String) -> UInt64? {
+        UInt64(hex, radix: 16)
     }
 
     public static func fnv1a64(_ data: Data) -> UInt64 {
@@ -45,9 +48,31 @@ public struct FarmSaveEnvelope: Codable, Equatable, Sendable {
     }
 }
 
+public enum FarmStateMigrator {
+    public static func decodeAndMigrate(envelope: FarmSaveEnvelope) throws -> FarmState {
+        guard FarmSaveEnvelope.fnv1a64(envelope.payload) == envelope.checksum else {
+            throw FarmPersistenceError.checksumMismatch
+        }
+        guard envelope.schemaVersion >= 1, envelope.schemaVersion <= FarmState.currentSchemaVersion else {
+            throw FarmPersistenceError.unsupportedSchemaVersion(envelope.schemaVersion)
+        }
+
+        let decoder = JSONDecoder()
+        decoder.dateEncodingStrategy = .iso8601
+        var state = try decoder.decode(FarmState.self, from: envelope.payload)
+
+        // Forward schema migrations will be applied sequentially here as schemaVersion grows.
+        if state.schemaVersion < FarmState.currentSchemaVersion {
+            state.schemaVersion = FarmState.currentSchemaVersion
+        }
+        return state
+    }
+}
+
 public enum FarmPersistenceError: Error, Equatable, Sendable {
     case checksumMismatch
     case corruptedArchive
+    case unsupportedSchemaVersion(Int)
     case ioFailure(String)
 }
 
@@ -75,6 +100,9 @@ public final class InMemoryFarmRepository: FarmRepository, @unchecked Sendable {
         }
         if let backup = backupSlot {
             return try backup.decodeState()
+        }
+        if primarySlot != nil {
+            throw FarmPersistenceError.corruptedArchive
         }
         return nil
     }

@@ -6,6 +6,22 @@ import HappyFarmUI
 import XCTest
 @testable import HappyFarm
 
+@MainActor
+private final class SpyNotificationScheduler: FarmNotificationScheduling {
+    var backgroundScheduleCount = 0
+    var foregroundClearCount = 0
+    var lastEnabledFlag: Bool?
+
+    func scheduleOnBackground(state: FarmState, catalog: GameCatalog, now: Date, enabled: Bool) {
+        backgroundScheduleCount += 1
+        lastEnabledFlag = enabled
+    }
+
+    func clearPendingOnForeground() {
+        foregroundClearCount += 1
+    }
+}
+
 final class HappyFarmIntegrationTests: XCTestCase {
     @MainActor
     func testGameStoreEndToEndFarmingLoopAndPersistence() throws {
@@ -229,5 +245,56 @@ final class HappyFarmIntegrationTests: XCTestCase {
         XCTAssertEqual(store.state.player.level, 1)
         XCTAssertEqual(store.state.player.ftueStep, 0)
         XCTAssertEqual(store.state.quests.dailyRewardStreak, 0)
+    }
+
+    @MainActor
+    func testPhase7SwiftDataOfflineReturnAutoSaveAndNotificationLifecycle() throws {
+        let catalog = try GameCatalog.loadBundled()
+        let repo = try SwiftDataFarmRepository(inMemory: true)
+        let clock = MutableTestClock(initialDate: Date(timeIntervalSince1970: 1_760_000_000))
+        let spyScheduler = SpyNotificationScheduler()
+        let suiteName = "happyfarm.test.phase7.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let prefs = FarmPreferences(defaults: defaults)
+
+        let store = GameStore(
+            catalog: catalog,
+            repository: repo,
+            clock: clock,
+            preferences: prefs,
+            notificationScheduler: spyScheduler
+        )
+
+        // Plant & water Carrot (120s), then background app -> triggers immediate persist & schedules notifications
+        let plotId = try XCTUnwrap(store.state.world.plots.keys.first)
+        XCTAssertNoThrow(try store.dispatch(.plantCrop(plotId: plotId, cropId: "carrot")).get())
+        XCTAssertNoThrow(try store.dispatch(.waterPlot(plotId: plotId)).get())
+        XCTAssertTrue(store.hasUnsavedChanges)
+
+        store.onSceneEnteredBackground()
+        XCTAssertFalse(store.hasUnsavedChanges)
+        XCTAssertEqual(spyScheduler.backgroundScheduleCount, 1)
+        XCTAssertEqual(spyScheduler.lastEnabledFlag, true)
+
+        // Simulate 2 hours passing offline, then cold-launching a fresh GameStore from SwiftData
+        clock.advance(by: 7_200)
+        let reopenedStore = GameStore(
+            catalog: catalog,
+            repository: repo,
+            clock: clock,
+            preferences: prefs,
+            notificationScheduler: spyScheduler
+        )
+        let summary = try XCTUnwrap(reopenedStore.offlineSummary)
+        XCTAssertTrue(summary.hasNotableProgress)
+        XCTAssertEqual(summary.maturedCropsCount, 1)
+        XCTAssertEqual(reopenedStore.state.world.plots[plotId]?.stage, .readyToHarvest(cropId: "carrot"))
+
+        reopenedStore.dismissOfflineSummary()
+        XCTAssertNil(reopenedStore.offlineSummary)
+
+        reopenedStore.onSceneBecameActive()
+        XCTAssertEqual(spyScheduler.foregroundClearCount, 1)
     }
 }

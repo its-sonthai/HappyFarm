@@ -27,6 +27,8 @@ public final class GameStore {
     public private(set) var storageOpenSignal: Int = 0
     public private(set) var marketOpenSignal: Int = 0
     public private(set) var settingsOpenSignal: Int = 0
+    public private(set) var offlineSummary: OfflineProgressSummary?
+    public private(set) var hasUnsavedChanges: Bool = false
 
     public private(set) var toastMessage: String?
     public private(set) var toastIsError: Bool = false
@@ -35,31 +37,39 @@ public final class GameStore {
 
     private let repository: FarmRepository
     private let clock: GameClock
+    private let notificationScheduler: FarmNotificationScheduling
     private var toastDismissTask: Task<Void, Never>?
+    private var autoSaveTask: Task<Void, Never>?
 
     public init(
         catalog: GameCatalog,
         repository: FarmRepository = InMemoryFarmRepository(),
         clock: GameClock = SystemGameClock(),
-        preferences: FarmPreferences? = nil
+        preferences: FarmPreferences? = nil,
+        notificationScheduler: FarmNotificationScheduling? = nil
     ) {
         self.catalog = catalog
         self.repository = repository
         self.clock = clock
         self.preferences = preferences ?? FarmPreferences()
+        self.notificationScheduler = notificationScheduler ?? SystemFarmNotificationScheduler()
 
         let now = clock.now()
         self.currentTime = now
 
         if var loaded = try? repository.load() {
-            GameEngine.tick(state: &loaded, catalog: catalog, now: now)
+            let summary = OfflineSimulator.simulateOfflineReturn(state: &loaded, catalog: catalog, now: now)
             self.state = loaded
+            if summary.hasNotableProgress {
+                self.offlineSummary = summary
+            }
         } else {
             self.state = InitialFarmStateFactory.makeInitialState(
                 catalog: catalog,
                 now: now,
                 language: AppLanguage.systemDefault()
             )
+            try? repository.save(self.state, at: now)
         }
 
         self.scene = FarmScene(size: CGSize(width: 390, height: 844))
@@ -80,20 +90,40 @@ public final class GameStore {
         selectedBuildingId = instanceId
     }
 
+    public func dismissOfflineSummary() {
+        offlineSummary = nil
+    }
+
     // MARK: - Lifecycle & Simulation Loop
 
     public func onSceneBecameActive() {
         scene.isPaused = false
         preferences.applyToSubsystems()
+        notificationScheduler.clearPendingOnForeground()
         CozyAudioService.shared.resumeFromBackground()
         CozyAudioService.shared.startBGMIfReady()
-        tickNow()
+
+        let now = clock.now()
+        currentTime = now
+        let summary = OfflineSimulator.simulateOfflineReturn(state: &state, catalog: catalog, now: now)
+        scene.sync(state: state, catalog: catalog, now: now)
+
+        if summary.hasNotableProgress {
+            offlineSummary = summary
+            persistNow()
+        }
     }
 
     public func onSceneEnteredBackground() {
         scene.isPaused = true
         CozyAudioService.shared.pauseForBackground()
         persistNow()
+        notificationScheduler.scheduleOnBackground(
+            state: state,
+            catalog: catalog,
+            now: clock.now(),
+            enabled: preferences.notificationsEnabled
+        )
     }
 
     public func tickNow() {
@@ -108,17 +138,48 @@ public final class GameStore {
     }
 
     public func persistNow() {
+        autoSaveTask?.cancel()
+        autoSaveTask = nil
         let now = clock.now()
         state.timestamps.lastSavedAt = now
         try? repository.save(state, at: now)
+        hasUnsavedChanges = false
+    }
+
+    private func scheduleDebouncedAutoSave() {
+        hasUnsavedChanges = true
+        autoSaveTask?.cancel()
+        autoSaveTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            self?.persistNow()
+        }
+    }
+
+    private func requiresImmediatePersist(command: FarmCommand, events: [GameEvent]) -> Bool {
+        if events.contains(where: { if case .leveledUp = $0 { return true }; return false }) {
+            return true
+        }
+        switch command {
+        case .upgradeStorage, .unlockLandZone, .buildAnimalPen, .upgradeAnimalPen,
+             .buildProductionBuilding, .upgradeProductionBuilding, .unlockProductionQueueSlot,
+             .claimMainQuest, .claimDailyCompletionBonus, .claimDailyReward,
+             .renameFarm, .setLanguage:
+            return true
+        default:
+            return false
+        }
     }
 
     public func resetFarm() {
         let now = clock.now()
         let keepLanguage = state.player.language
+        autoSaveTask?.cancel()
+        autoSaveTask = nil
         try? repository.reset()
 
         clearSelections()
+        offlineSummary = nil
         activeTool = .inspect
         currentTime = now
         state = InitialFarmStateFactory.makeInitialState(
@@ -127,6 +188,7 @@ public final class GameStore {
             language: keepLanguage
         )
         try? repository.save(state, at: now)
+        hasUnsavedChanges = false
         scene.sync(state: state, catalog: catalog, now: now)
         scene.centerCameraOnFarm(catalog: catalog)
         CozyAudioService.shared.play(.tap)
@@ -150,6 +212,12 @@ public final class GameStore {
             scene.sync(state: state, catalog: catalog, now: now)
             scene.playEffects(for: result.events, state: state, catalog: catalog)
             handleSuccessFeedback(events: result.events, command: command)
+
+            if requiresImmediatePersist(command: command, events: result.events) {
+                persistNow()
+            } else {
+                scheduleDebouncedAutoSave()
+            }
             return .success(result)
 
         case .failure(let error):

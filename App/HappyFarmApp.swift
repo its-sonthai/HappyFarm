@@ -9,7 +9,12 @@ struct HappyFarmApp: App {
     init() {
         do {
             let catalog = try GameCatalog.loadBundled()
-            let repository = InMemoryFarmRepository()
+            let repository: FarmRepository
+            if let swiftDataRepo = try? SwiftDataFarmRepository(inMemory: false) {
+                repository = swiftDataRepo
+            } else {
+                repository = InMemoryFarmRepository()
+            }
             _store = State(initialValue: GameStore(catalog: catalog, repository: repository))
         } catch {
             fatalError("Failed to initialize HappyFarm GameCatalog: \(error)")
