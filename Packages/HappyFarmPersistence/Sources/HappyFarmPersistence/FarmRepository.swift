@@ -58,7 +58,7 @@ public enum FarmStateMigrator {
         }
 
         let decoder = JSONDecoder()
-        decoder.dateEncodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = .iso8601
         var state = try decoder.decode(FarmState.self, from: envelope.payload)
 
         // Forward schema migrations will be applied sequentially here as schemaVersion grows.
