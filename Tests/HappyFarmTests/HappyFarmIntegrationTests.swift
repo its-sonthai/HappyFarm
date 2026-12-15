@@ -388,4 +388,33 @@ final class HappyFarmIntegrationTests: XCTestCase {
         XCTAssertNil(weakScene, "FarmScene must deallocate without retain cycles")
         XCTAssertNil(weakStoreManager, "StoreKitManager must deallocate without retain cycles")
     }
+
+    @MainActor
+    func testPhase10AppBundleComplianceAndPrivacyManifest() throws {
+        let appBundle = Bundle(for: GameStore.self)
+
+        // 1. Verify Apple Privacy Manifest is bundled and declares zero tracking
+        let privacyURL = try XCTUnwrap(
+            appBundle.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"),
+            "PrivacyInfo.xcprivacy must be bundled inside HappyFarm.app"
+        )
+        let privacyData = try Data(contentsOf: privacyURL)
+        let privacyPlist = try XCTUnwrap(
+            PropertyListSerialization.propertyList(from: privacyData, format: nil) as? [String: Any]
+        )
+        XCTAssertEqual(privacyPlist["NSPrivacyTracking"] as? Bool, false)
+        let accessedAPIs = privacyPlist["NSPrivacyAccessedAPITypes"] as? [[String: Any]] ?? []
+        XCTAssertFalse(accessedAPIs.isEmpty)
+
+        // 2. Verify Info.plist release version, export compliance & bilingual localizations
+        let info = try XCTUnwrap(appBundle.infoDictionary)
+        XCTAssertEqual(info["CFBundleShortVersionString"] as? String, "1.0.0")
+        XCTAssertEqual(info["ITSAppUsesNonExemptEncryption"] as? Bool, false)
+        let localizations = info["CFBundleLocalizations"] as? [String] ?? []
+        XCTAssertTrue(localizations.contains("en"))
+        XCTAssertTrue(localizations.contains("vi"))
+
+        // 3. Verify Xcode testing StoreConfig.storekit is excluded from the app bundle
+        XCTAssertNil(appBundle.url(forResource: "StoreConfig", withExtension: "storekit"))
+    }
 }
