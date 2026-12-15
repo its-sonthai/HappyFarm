@@ -1,0 +1,17 @@
+# Xcode & SwiftPM
+HappyFarm.xcodeproj/
+*.xcworkspace/
+!default.xcworkspace/
+xcuserdata/
+DerivedData/
+build/
+.build/
+.swiftpm/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# macOS / Windows
+.DS_Store
+Thumbs.db
+*.log
