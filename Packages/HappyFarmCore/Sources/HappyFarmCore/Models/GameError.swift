@@ -38,6 +38,9 @@ public enum GameError: Error, Equatable, Sendable {
     case questNotCompleted
     case alreadyClaimed
     case orderOnCooldown
+    case alreadyPurchased(String)
+    case duplicateTransaction(String)
+    case dailyAdLimitReached(maxPerDay: Int)
     case unsupportedAction
     case catalogLoadFailed(String)
     case catalogValidationFailed(String)
@@ -85,6 +88,14 @@ public enum GameError: Error, Equatable, Sendable {
             return language == .vi ? "Bạn đã nhận phần thưởng này rồi." : "This reward has already been claimed."
         case .orderOnCooldown:
             return language == .vi ? "Đơn hàng mới đang được chuẩn bị." : "A new order is on its way."
+        case .alreadyPurchased:
+            return language == .vi ? "Bạn đã sở hữu gói vật phẩm này rồi." : "You already own this pack."
+        case .duplicateTransaction:
+            return language == .vi ? "Giao dịch này đã được cộng thưởng trước đó." : "This purchase has already been applied."
+        case .dailyAdLimitReached(let maxPerDay):
+            return language == .vi
+                ? "Bạn đã nhận đủ \(maxPerDay)/\(maxPerDay) lượt quà hỗ trợ hôm nay."
+                : "You've claimed all \(maxPerDay)/\(maxPerDay) daily bonus gifts today."
         default:
             return language == .vi ? "Không thể thực hiện thao tác lúc này." : "Action could not be completed."
         }

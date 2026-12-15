@@ -1,5 +1,6 @@
 import Foundation
 import HappyFarmCore
+import HappyFarmMonetization
 import HappyFarmPersistence
 import HappyFarmSpriteKit
 import HappyFarmUI
@@ -296,5 +297,57 @@ final class HappyFarmIntegrationTests: XCTestCase {
 
         reopenedStore.onSceneBecameActive()
         XCTAssertEqual(spyScheduler.foregroundClearCount, 1)
+    }
+
+    @MainActor
+    func testPhase8StoreKitPurchaseDeduplicationRestoreAndVoluntaryAdIntegration() async throws {
+        let catalog = try GameCatalog.loadBundled()
+        let repo = try SwiftDataFarmRepository(inMemory: true)
+        let clock = MutableTestClock(initialDate: Date(timeIntervalSince1970: 1_760_000_000))
+        let mockBackend = MockStoreKitBackend()
+        let storeManager = StoreKitManager(backend: mockBackend)
+        let suiteName = "happyfarm.test.phase8.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = GameStore(
+            catalog: catalog,
+            repository: repo,
+            clock: clock,
+            preferences: FarmPreferences(defaults: defaults),
+            storeManager: storeManager,
+            rewardedAdService: MockRewardedAdService(outcome: .rewarded)
+        )
+
+        let coinsBefore = store.state.player.coins
+        let gemsBefore = store.state.player.gems
+
+        // Purchase Starter Pack via StoreKitManager -> automatically triggers verified receipt & persists
+        let purchaseOutcome = await storeManager.purchase(.starterPack)
+        guard case .purchased = purchaseOutcome else {
+            return XCTFail("Expected Starter Pack purchase to succeed")
+        }
+        XCTAssertEqual(store.state.player.coins, coinsBefore + 1000)
+        XCTAssertEqual(store.state.player.gems, gemsBefore + 80)
+        XCTAssertEqual(store.state.storage.storedDecorations["deco_cozy_well"], 1)
+        XCTAssertFalse(store.hasUnsavedChanges)
+
+        // Restore Purchases replays Starter Pack receipt, which MUST NOT double-grant currency
+        let restoreOutcome = await storeManager.restorePurchases()
+        guard case .restored = restoreOutcome else {
+            return XCTFail("Expected restore to return Starter Pack receipt")
+        }
+        XCTAssertEqual(store.state.player.coins, coinsBefore + 1000)
+        XCTAssertEqual(store.state.player.gems, gemsBefore + 80)
+
+        // Claim voluntary rewarded ad bonus
+        _ = try store.dispatch(.claimRewardedAdBonus(kind: .cozyCoinsAndGem)).get()
+        XCTAssertEqual(store.state.player.coins, coinsBefore + 1000 + MonetizationEngine.adCozyGiftCoins)
+        XCTAssertEqual(store.state.player.gems, gemsBefore + 80 + MonetizationEngine.adCozyGiftGems)
+
+        // Verify persisted safely in SwiftData
+        let reloaded = try XCTUnwrap(try repo.load())
+        XCTAssertEqual(reloaded.player.gems, store.state.player.gems)
+        XCTAssertTrue(reloaded.monetization.ownedNonConsumableProductIds.contains(FarmProductID.starterPack.rawValue))
     }
 }

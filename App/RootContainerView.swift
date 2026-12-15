@@ -20,6 +20,7 @@ struct RootContainerView: View {
             settingsOpenSignal: store.settingsOpenSignal,
             offlineSummary: store.offlineSummary,
             preferences: store.preferences,
+            storeManager: store.storeManager,
             toastMessage: store.toastMessage,
             toastIsError: store.toastIsError,
             onSelectTool: { tool in
@@ -45,6 +46,15 @@ struct RootContainerView: View {
             },
             onDismissOfflineSummary: {
                 store.dismissOfflineSummary()
+            },
+            onPurchaseProduct: { productId in
+                store.purchaseProduct(productId)
+            },
+            onRestorePurchases: {
+                store.restorePurchases()
+            },
+            onWatchRewardedAd: { kind in
+                store.watchRewardedAd(for: kind)
             }
         )
         .task(id: scenePhase) {

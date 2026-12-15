@@ -404,13 +404,25 @@ public final class FarmScene: SKScene {
                     accentHex: "#F6AE2D",
                     floatingText: "+\(charmAdded) Charm"
                 )
-            case .mainQuestClaimed, .dailyMissionClaimed, .dailyBonusClaimed, .dailyRewardClaimed:
+            case .mainQuestClaimed, .dailyMissionClaimed, .dailyBonusClaimed, .dailyRewardClaimed, .rewardedAdClaimed:
                 FarmEffects.spawnHarvestBurst(
                     in: fxLayer,
                     at: cameraNode.position,
                     accentHex: "#FFE156",
                     floatingText: "Reward!"
                 )
+            case .purchaseGranted(_, let coins, let gems):
+                if coins > 0 {
+                    FarmEffects.spawnCoinsBurst(in: fxLayer, at: cameraNode.position, coinsEarned: coins)
+                }
+                if gems > 0 {
+                    FarmEffects.spawnHarvestBurst(
+                        in: fxLayer,
+                        at: cameraNode.position,
+                        accentHex: "#B08FF7",
+                        floatingText: "+\(gems) Gems!"
+                    )
+                }
             case .leveledUp(let newLevel, _, _, _):
                 FarmEffects.spawnFloatingBanner(
                     in: fxLayer,

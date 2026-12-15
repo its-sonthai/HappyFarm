@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import HappyFarmCore
+import HappyFarmMonetization
 import HappyFarmPersistence
 import HappyFarmSpriteKit
 import HappyFarmUI
@@ -11,6 +12,7 @@ import Observation
 public final class GameStore {
     public let catalog: GameCatalog
     public let preferences: FarmPreferences
+    public let storeManager: StoreKitManager
     public private(set) var state: FarmState
     public private(set) var currentTime: Date
     public var activeTool: FarmInteractionTool = .inspect {
@@ -38,6 +40,7 @@ public final class GameStore {
     private let repository: FarmRepository
     private let clock: GameClock
     private let notificationScheduler: FarmNotificationScheduling
+    private let rewardedAdService: RewardedAdService
     private var toastDismissTask: Task<Void, Never>?
     private var autoSaveTask: Task<Void, Never>?
 
@@ -46,13 +49,17 @@ public final class GameStore {
         repository: FarmRepository = InMemoryFarmRepository(),
         clock: GameClock = SystemGameClock(),
         preferences: FarmPreferences? = nil,
-        notificationScheduler: FarmNotificationScheduling? = nil
+        notificationScheduler: FarmNotificationScheduling? = nil,
+        storeManager: StoreKitManager? = nil,
+        rewardedAdService: RewardedAdService = MockRewardedAdService()
     ) {
         self.catalog = catalog
         self.repository = repository
         self.clock = clock
         self.preferences = preferences ?? FarmPreferences()
         self.notificationScheduler = notificationScheduler ?? SystemFarmNotificationScheduler()
+        self.storeManager = storeManager ?? StoreKitManager()
+        self.rewardedAdService = rewardedAdService
 
         let now = clock.now()
         self.currentTime = now
@@ -77,6 +84,11 @@ public final class GameStore {
         self.scene.onInteraction = { [weak self] event in
             self?.handleSceneInteraction(event)
         }
+
+        self.storeManager.onVerifiedReceipt = { [weak self] receipt in
+            self?.applyVerifiedReceipt(receipt)
+        }
+        self.storeManager.start()
     }
 
     public func clearSelections() {
@@ -94,6 +106,118 @@ public final class GameStore {
         offlineSummary = nil
     }
 
+    // MARK: - Monetization (StoreKit 2 & Opt-in Rewarded Ads)
+
+    public func applyVerifiedReceipt(_ receipt: VerifiedPurchaseReceipt) {
+        guard let spec = StoreProductCatalog.spec(for: receipt.productId) else { return }
+        _ = dispatch(
+            .grantVerifiedPurchase(
+                productId: spec.productId.rawValue,
+                transactionId: receipt.transactionId,
+                coins: spec.rewardCoins,
+                gems: spec.rewardGems,
+                decorationIds: spec.rewardDecorationIds,
+                isNonConsumable: spec.isNonConsumable
+            )
+        )
+    }
+
+    public func purchaseProduct(_ productId: FarmProductID) {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let outcome = await self.storeManager.purchase(productId)
+            let lang = self.state.player.language
+            switch outcome {
+            case .purchased:
+                self.showToast(
+                    lang == .vi ? "Cảm ơn bạn đã ủng hộ ngôi làng!" : "Thank you for supporting the village!",
+                    isError: false
+                )
+            case .userCancelled:
+                break
+            case .pendingApproval:
+                self.showToast(
+                    lang == .vi ? "Giao dịch đang chờ phê duyệt từ App Store." : "Purchase is pending App Store approval.",
+                    isError: false
+                )
+            case .storeUnavailable:
+                self.showToast(
+                    lang == .vi ? "Cửa hàng App Store chưa khả dụng lúc này." : "App Store products are currently unavailable.",
+                    isError: true
+                )
+            case .verificationFailed:
+                self.showToast(
+                    lang == .vi ? "Không thể xác thực giao dịch App Store." : "Could not verify App Store transaction.",
+                    isError: true
+                )
+            case .failed(let reason):
+                self.showToast(reason, isError: true)
+            }
+        }
+    }
+
+    public func restorePurchases() {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let outcome = await self.storeManager.restorePurchases()
+            let lang = self.state.player.language
+            switch outcome {
+            case .restored(let receipts):
+                self.showToast(
+                    lang == .vi
+                        ? "Đã kiểm tra & đồng bộ \(receipts.count) gói đã mua!"
+                        : "Synced \(receipts.count) restored purchase(s)!",
+                    isError: false
+                )
+            case .nothingToRestore:
+                self.showToast(
+                    lang == .vi ? "Không tìm thấy gói mua trước đó." : "No previous purchases found to restore.",
+                    isError: false
+                )
+            case .failed(let reason):
+                self.showToast(reason, isError: true)
+            }
+        }
+    }
+
+    public func watchRewardedAd(for kind: RewardedAdBonusKind) {
+        let placement: RewardedAdPlacement
+        switch kind {
+        case .cozyCoinsAndGem:
+            placement = .doubleDailyReward
+        case .mysterySeedBox:
+            placement = .mysterySeedBox
+        case .speedUpPlot15Min, .speedUpProduction15Min:
+            placement = .speedUpTimer15Min
+        }
+
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let outcome = await self.rewardedAdService.showAd(for: placement)
+            let lang = self.state.player.language
+            switch outcome {
+            case .rewarded:
+                let res = self.dispatch(.claimRewardedAdBonus(kind: kind))
+                if case .success = res {
+                    self.showToast(
+                        lang == .vi ? "Đã nhận quà hỗ trợ tự nguyện!" : "Voluntary cozy gift claimed!",
+                        isError: false
+                    )
+                }
+            case .dismissedWithoutReward:
+                self.showToast(
+                    lang == .vi ? "Bạn đã đóng trước khi nhận thưởng." : "Closed before reward completed.",
+                    isError: false
+                )
+            case .unavailable:
+                self.showToast(
+                    lang == .vi ? "Quà hỗ trợ hiện chưa sẵn sàng, thử lại sau nhé." : "Bonus gift is temporarily unavailable.",
+                    isError: true
+                )
+            }
+        }
+    }
+
     // MARK: - Lifecycle & Simulation Loop
 
     public func onSceneBecameActive() {
@@ -102,6 +226,12 @@ public final class GameStore {
         notificationScheduler.clearPendingOnForeground()
         CozyAudioService.shared.resumeFromBackground()
         CozyAudioService.shared.startBGMIfReady()
+
+        if !storeManager.isStoreLoaded {
+            Task { @MainActor [weak self] in
+                await self?.storeManager.loadProducts()
+            }
+        }
 
         let now = clock.now()
         currentTime = now
@@ -164,7 +294,7 @@ public final class GameStore {
         case .upgradeStorage, .unlockLandZone, .buildAnimalPen, .upgradeAnimalPen,
              .buildProductionBuilding, .upgradeProductionBuilding, .unlockProductionQueueSlot,
              .claimMainQuest, .claimDailyCompletionBonus, .claimDailyReward,
-             .renameFarm, .setLanguage:
+             .renameFarm, .setLanguage, .grantVerifiedPurchase, .claimRewardedAdBonus:
             return true
         default:
             return false
@@ -411,7 +541,7 @@ public final class GameStore {
             case .cropHarvested, .animalProductCollected, .productionCollected:
                 CozyHaptics.success()
                 playedSound = playedSound ?? .harvest
-            case .itemSold, .orderDelivered, .mainQuestClaimed, .dailyMissionClaimed, .dailyBonusClaimed, .dailyRewardClaimed:
+            case .itemSold, .orderDelivered, .mainQuestClaimed, .dailyMissionClaimed, .dailyBonusClaimed, .dailyRewardClaimed, .purchaseGranted, .rewardedAdClaimed:
                 CozyHaptics.success()
                 playedSound = .coin
             case .recipeEnqueued, .animalFed, .penBuilt, .productionBuildingBuilt, .decorationPlaced, .zoneUnlocked, .storageUpgraded:

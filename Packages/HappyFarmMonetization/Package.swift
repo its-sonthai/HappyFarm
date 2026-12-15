@@ -22,6 +22,10 @@ let package = Package(
             dependencies: [
                 .product(name: "HappyFarmCore", package: "HappyFarmCore")
             ]
+        ),
+        .testTarget(
+            name: "HappyFarmMonetizationTests",
+            dependencies: ["HappyFarmMonetization", "HappyFarmCore"]
         )
     ]
 )

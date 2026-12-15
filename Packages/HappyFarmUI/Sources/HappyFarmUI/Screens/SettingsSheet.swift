@@ -9,6 +9,7 @@ public struct SettingsSheet: View {
     public let onRenameFarm: (String) -> Void
     public let onSetLanguage: (AppLanguage) -> Void
     public let onSaveNow: () -> Void
+    public let onRestorePurchases: () -> Void
     public let onResetFarm: () -> Void
     public let onClose: () -> Void
 
@@ -22,6 +23,7 @@ public struct SettingsSheet: View {
         onRenameFarm: @escaping (String) -> Void,
         onSetLanguage: @escaping (AppLanguage) -> Void,
         onSaveNow: @escaping () -> Void,
+        onRestorePurchases: @escaping () -> Void = {},
         onResetFarm: @escaping () -> Void,
         onClose: @escaping () -> Void
     ) {
@@ -31,6 +33,7 @@ public struct SettingsSheet: View {
         self.onRenameFarm = onRenameFarm
         self.onSetLanguage = onSetLanguage
         self.onSaveNow = onSaveNow
+        self.onRestorePurchases = onRestorePurchases
         self.onResetFarm = onResetFarm
         self.onClose = onClose
         self._draftFarmName = State(initialValue: state.player.farmName)
@@ -234,6 +237,23 @@ public struct SettingsSheet: View {
                 CozyGlossyActionButton(title: language == .vi ? "Lưu ngay" : "Save Now", palette: .honeyAmber) {
                     CozyHaptics.success()
                     onSaveNow()
+                }
+            }
+
+            Divider()
+
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(language == .vi ? "Giao Dịch App Store" : "App Store Purchases")
+                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        .foregroundStyle(CozyTheme.espressoOutline)
+                    Text(language == .vi ? "Khôi phục gói khởi đầu hoặc trang trí đã mua" : "Restore owned starter pack or decor bundles")
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(CozyTheme.espressoOutline.opacity(0.68))
+                }
+                Spacer()
+                CozyGlossyActionButton(title: language == .vi ? "Khôi phục" : "Restore", palette: .skyBlue) {
+                    onRestorePurchases()
                 }
             }
 

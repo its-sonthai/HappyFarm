@@ -49,4 +49,22 @@ public enum FarmCommand: Equatable, Sendable {
     case setLanguage(AppLanguage)
     case renameFarm(String)
     case advanceFTUE(step: Int)
+
+    // Monetization (Player-First IAP & Voluntary Rewarded Ads)
+    case grantVerifiedPurchase(
+        productId: String,
+        transactionId: String,
+        coins: Int,
+        gems: Int,
+        decorationIds: [String],
+        isNonConsumable: Bool
+    )
+    case claimRewardedAdBonus(kind: RewardedAdBonusKind)
+}
+
+public enum RewardedAdBonusKind: Equatable, Hashable, Codable, Sendable {
+    case cozyCoinsAndGem
+    case mysterySeedBox
+    case speedUpPlot15Min(plotId: UUID)
+    case speedUpProduction15Min(buildingInstanceId: UUID)
 }

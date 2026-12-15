@@ -15,14 +15,16 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../HappyFarmCore"),
-        .package(path: "../HappyFarmSpriteKit")
+        .package(path: "../HappyFarmSpriteKit"),
+        .package(path: "../HappyFarmMonetization")
     ],
     targets: [
         .target(
             name: "HappyFarmUI",
             dependencies: [
                 .product(name: "HappyFarmCore", package: "HappyFarmCore"),
-                .product(name: "HappyFarmSpriteKit", package: "HappyFarmSpriteKit")
+                .product(name: "HappyFarmSpriteKit", package: "HappyFarmSpriteKit"),
+                .product(name: "HappyFarmMonetization", package: "HappyFarmMonetization")
             ]
         )
     ]

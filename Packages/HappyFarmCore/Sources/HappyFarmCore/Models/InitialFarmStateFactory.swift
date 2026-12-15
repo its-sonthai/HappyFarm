@@ -72,6 +72,12 @@ public enum InitialFarmStateFactory {
                 createdAt: now,
                 lastSimulatedAt: now,
                 lastSavedAt: now
+            ),
+            monetization: MonetizationState(
+                redeemedTransactionIds: [],
+                ownedNonConsumableProductIds: [],
+                rewardedAdsWatchedToday: 0,
+                lastAdResetDayKey: dayKey
             )
         )
         OrderBoardEngine.ensureOrdersPopulated(state: &state, catalog: catalog, now: now)

@@ -14,6 +14,7 @@ public enum GameEngine {
         ProductionEngine.advanceProduction(state: &state, catalog: catalog, now: effectiveNow)
         OrderBoardEngine.ensureOrdersPopulated(state: &state, catalog: catalog, now: effectiveNow)
         QuestEngine.refreshDailyIfNeeded(state: &state, catalog: catalog, now: effectiveNow, calendar: calendar)
+        MonetizationEngine.refreshDailyAdCapIfNeeded(state: &state, now: effectiveNow, calendar: calendar)
         state.timestamps.lastSimulatedAt = effectiveNow
     }
 
@@ -141,6 +142,27 @@ public enum GameEngine {
         case .advanceFTUE(let step):
             working.player.ftueStep = max(working.player.ftueStep, step)
             result = .success([])
+
+        case .grantVerifiedPurchase(let productId, let transactionId, let coins, let gems, let decorationIds, let isNonConsumable):
+            result = MonetizationEngine.grantVerifiedPurchase(
+                productId: productId,
+                transactionId: transactionId,
+                coins: coins,
+                gems: gems,
+                decorationIds: decorationIds,
+                isNonConsumable: isNonConsumable,
+                state: &working,
+                catalog: catalog
+            )
+
+        case .claimRewardedAdBonus(let kind):
+            result = MonetizationEngine.claimRewardedAdBonus(
+                kind: kind,
+                now: effectiveNow,
+                state: &working,
+                catalog: catalog,
+                calendar: calendar
+            )
         }
 
         switch result {

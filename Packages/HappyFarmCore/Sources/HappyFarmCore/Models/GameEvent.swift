@@ -26,6 +26,9 @@ public enum GameEvent: Equatable, Sendable {
     case dailyMissionClaimed(missionId: String)
     case dailyBonusClaimed
     case dailyRewardClaimed(day: Int)
+
+    case purchaseGranted(productId: String, coins: Int, gems: Int)
+    case rewardedAdClaimed(kind: RewardedAdBonusKind)
 }
 
 public struct CommandOutcome: Equatable, Sendable {

@@ -323,6 +323,25 @@ public struct FarmTimestamps: Codable, Equatable, Hashable, Sendable {
     }
 }
 
+public struct MonetizationState: Codable, Equatable, Hashable, Sendable {
+    public var redeemedTransactionIds: Set<String>
+    public var ownedNonConsumableProductIds: Set<String>
+    public var rewardedAdsWatchedToday: Int
+    public var lastAdResetDayKey: String
+
+    public init(
+        redeemedTransactionIds: Set<String> = [],
+        ownedNonConsumableProductIds: Set<String> = [],
+        rewardedAdsWatchedToday: Int = 0,
+        lastAdResetDayKey: String = ""
+    ) {
+        self.redeemedTransactionIds = redeemedTransactionIds
+        self.ownedNonConsumableProductIds = ownedNonConsumableProductIds
+        self.rewardedAdsWatchedToday = rewardedAdsWatchedToday
+        self.lastAdResetDayKey = lastAdResetDayKey
+    }
+}
+
 public struct FarmState: Codable, Equatable, Hashable, Sendable {
     public static let currentSchemaVersion: Int = 1
 
@@ -333,6 +352,18 @@ public struct FarmState: Codable, Equatable, Hashable, Sendable {
     public var quests: QuestProgressState
     public var orders: OrderBoardState
     public var timestamps: FarmTimestamps
+    public var monetization: MonetizationState
+
+    enum CodingKeys: String, CodingKey {
+        case schemaVersion
+        case player
+        case storage
+        case world
+        case quests
+        case orders
+        case timestamps
+        case monetization
+    }
 
     public init(
         schemaVersion: Int = FarmState.currentSchemaVersion,
@@ -341,7 +372,8 @@ public struct FarmState: Codable, Equatable, Hashable, Sendable {
         world: WorldState,
         quests: QuestProgressState,
         orders: OrderBoardState,
-        timestamps: FarmTimestamps
+        timestamps: FarmTimestamps,
+        monetization: MonetizationState = MonetizationState()
     ) {
         self.schemaVersion = schemaVersion
         self.player = player
@@ -350,5 +382,18 @@ public struct FarmState: Codable, Equatable, Hashable, Sendable {
         self.quests = quests
         self.orders = orders
         self.timestamps = timestamps
+        self.monetization = monetization
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.schemaVersion = try container.decode(Int.self, forKey: .schemaVersion)
+        self.player = try container.decode(PlayerProfile.self, forKey: .player)
+        self.storage = try container.decode(StorageState.self, forKey: .storage)
+        self.world = try container.decode(WorldState.self, forKey: .world)
+        self.quests = try container.decode(QuestProgressState.self, forKey: .quests)
+        self.orders = try container.decode(OrderBoardState.self, forKey: .orders)
+        self.timestamps = try container.decode(FarmTimestamps.self, forKey: .timestamps)
+        self.monetization = try container.decodeIfPresent(MonetizationState.self, forKey: .monetization) ?? MonetizationState()
     }
 }

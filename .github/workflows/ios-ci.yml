@@ -21,6 +21,7 @@ jobs:
           swift test --package-path Packages/HappyFarmCore
           swift test --package-path Packages/HappyFarmPersistence
           swift test --package-path Packages/HappyFarmSpriteKit
+          swift test --package-path Packages/HappyFarmMonetization
 
       - name: Install XcodeGen
         run: brew install xcodegen

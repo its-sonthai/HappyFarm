@@ -1,4 +1,5 @@
 import HappyFarmCore
+import HappyFarmMonetization
 import HappyFarmSpriteKit
 import SwiftUI
 
@@ -18,6 +19,7 @@ public struct MainFarmView: View {
     public let settingsOpenSignal: Int
     public let offlineSummary: OfflineProgressSummary?
     public let preferences: FarmPreferences
+    public let storeManager: StoreKitManager
     public let toastMessage: String?
     public let toastIsError: Bool
 
@@ -29,6 +31,9 @@ public struct MainFarmView: View {
     public let onSaveNow: () -> Void
     public let onResetFarm: () -> Void
     public let onDismissOfflineSummary: () -> Void
+    public let onPurchaseProduct: (FarmProductID) -> Void
+    public let onRestorePurchases: () -> Void
+    public let onWatchRewardedAd: (RewardedAdBonusKind) -> Void
 
     @State private var showSeedShop = false
     @State private var showAnimalShop = false
@@ -40,6 +45,7 @@ public struct MainFarmView: View {
     @State private var showDailyRewards = false
     @State private var showExpansion = false
     @State private var showSettings = false
+    @State private var showGemShop = false
 
     public init(
         state: FarmState,
@@ -55,6 +61,7 @@ public struct MainFarmView: View {
         settingsOpenSignal: Int = 0,
         offlineSummary: OfflineProgressSummary? = nil,
         preferences: FarmPreferences,
+        storeManager: StoreKitManager,
         toastMessage: String?,
         toastIsError: Bool,
         onSelectTool: @escaping (FarmInteractionTool) -> Void,
@@ -64,7 +71,10 @@ public struct MainFarmView: View {
         onRecenterCamera: @escaping () -> Void,
         onSaveNow: @escaping () -> Void = {},
         onResetFarm: @escaping () -> Void = {},
-        onDismissOfflineSummary: @escaping () -> Void = {}
+        onDismissOfflineSummary: @escaping () -> Void = {},
+        onPurchaseProduct: @escaping (FarmProductID) -> Void = { _ in },
+        onRestorePurchases: @escaping () -> Void = {},
+        onWatchRewardedAd: @escaping (RewardedAdBonusKind) -> Void = { _ in }
     ) {
         self.state = state
         self.catalog = catalog
@@ -79,6 +89,7 @@ public struct MainFarmView: View {
         self.settingsOpenSignal = settingsOpenSignal
         self.offlineSummary = offlineSummary
         self.preferences = preferences
+        self.storeManager = storeManager
         self.toastMessage = toastMessage
         self.toastIsError = toastIsError
         self.onSelectTool = onSelectTool
@@ -89,6 +100,9 @@ public struct MainFarmView: View {
         self.onSaveNow = onSaveNow
         self.onResetFarm = onResetFarm
         self.onDismissOfflineSummary = onDismissOfflineSummary
+        self.onPurchaseProduct = onPurchaseProduct
+        self.onRestorePurchases = onRestorePurchases
+        self.onWatchRewardedAd = onWatchRewardedAd
     }
 
     private var language: AppLanguage { state.player.language }
@@ -533,8 +547,21 @@ public struct MainFarmView: View {
                     onDispatch(.setLanguage(lang))
                 },
                 onSaveNow: onSaveNow,
+                onRestorePurchases: onRestorePurchases,
                 onResetFarm: onResetFarm,
                 onClose: { showSettings = false }
+            )
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showGemShop) {
+            GemShopSheet(
+                state: state,
+                now: now,
+                storeManager: storeManager,
+                onPurchaseProduct: onPurchaseProduct,
+                onRestorePurchases: onRestorePurchases,
+                onWatchRewardedAd: onWatchRewardedAd,
+                onClose: { showGemShop = false }
             )
             .presentationDetents([.medium, .large])
         }
@@ -671,7 +698,14 @@ public struct MainFarmView: View {
             Spacer()
 
             CozyResourcePill(artName: "ui_coin", value: "\(state.player.coins)")
-            CozyResourcePill(artName: "ui_gem", value: "\(state.player.gems)")
+            Button {
+                CozyHaptics.lightTap()
+                CozyAudioService.shared.play(.tap)
+                showGemShop = true
+            } label: {
+                CozyResourcePill(artName: "ui_gem", value: "\(state.player.gems)")
+            }
+            .buttonStyle(CozyPressButtonStyle())
 
             Button {
                 CozyHaptics.lightTap()

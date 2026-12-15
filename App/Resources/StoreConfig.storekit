@@ -1,0 +1,126 @@
+{
+  "identifier" : "E4C3A8F0-7A11-4F92-92A1-48F2D61C0001",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "1.99",
+      "familyShareable" : false,
+      "internalID" : "HF_IAP_001",
+      "localizations" : [
+        {
+          "description" : "1,000 Coins, 80 Gems, and an exclusive Stone Wishing Well decoration.",
+          "displayName" : "Cozy Starter Pack",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "1.000 Xu, 80 Kim Cương và Giếng Nước Cổ trang trí ngôi làng.",
+          "displayName" : "Gói Khởi Đầu Ấm Áp",
+          "locale" : "vi"
+        }
+      ],
+      "productID" : "com.happyfarm.iap.starter_pack",
+      "referenceName" : "Cozy Starter Pack",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "HF_IAP_002",
+      "localizations" : [
+        {
+          "description" : "50 Sparkly Gems for optional speed-ups and decor.",
+          "displayName" : "Handful of Gems",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.happyfarm.iap.gems_50",
+      "referenceName" : "Handful of Gems",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "2.99",
+      "familyShareable" : false,
+      "internalID" : "HF_IAP_003",
+      "localizations" : [
+        {
+          "description" : "160 Sparkly Gems for your cozy village.",
+          "displayName" : "Pouch of Gems",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.happyfarm.iap.gems_160",
+      "referenceName" : "Pouch of Gems",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "6.99",
+      "familyShareable" : false,
+      "internalID" : "HF_IAP_004",
+      "localizations" : [
+        {
+          "description" : "420 Sparkly Gems for expanding factories and decor.",
+          "displayName" : "Basket of Gems",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.happyfarm.iap.gems_420",
+      "referenceName" : "Basket of Gems",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "14.99",
+      "familyShareable" : false,
+      "internalID" : "HF_IAP_005",
+      "localizations" : [
+        {
+          "description" : "1,000 Sparkly Gems — best village treasure value.",
+          "displayName" : "Village Gem Chest",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.happyfarm.iap.gems_1000",
+      "referenceName" : "Village Gem Chest",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "2.99",
+      "familyShareable" : false,
+      "internalID" : "HF_IAP_006",
+      "localizations" : [
+        {
+          "description" : "Flower Arch, Oak Garden Bench, Garden Tea Table, and 40 Gems.",
+          "displayName" : "Spring Blossom Decor Set",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.happyfarm.iap.cosmetic_spring",
+      "referenceName" : "Spring Blossom Decor Set",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "3.99",
+      "familyShareable" : false,
+      "internalID" : "HF_IAP_007",
+      "localizations" : [
+        {
+          "description" : "2 Festival Lanterns, Wooden Footbridge, and 60 Gems.",
+          "displayName" : "Lantern Festival Decor Set",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.happyfarm.iap.cosmetic_lantern",
+      "referenceName" : "Lantern Festival Decor Set",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA"
+  },
+  "subscriptionGroups" : [],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}
