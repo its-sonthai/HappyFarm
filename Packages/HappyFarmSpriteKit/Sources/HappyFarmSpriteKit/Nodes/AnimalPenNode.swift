@@ -51,7 +51,6 @@ public final class AnimalPenNode: SKNode {
         let halfW = projection.tileWidth * 0.5
         let halfH = projection.tileHeight * 0.5
 
-        // Compute multi-tile diamond corners centered around enclosure center
         let top = CGPoint(x: 0, y: (w + h) * halfH * 0.48)
         let right = CGPoint(x: w * halfW * 0.96, y: (h - w) * halfH * 0.48)
         let bottom = CGPoint(x: 0, y: -(w + h) * halfH * 0.48)
@@ -64,29 +63,47 @@ public final class AnimalPenNode: SKNode {
         path.addLine(to: left)
         path.closeSubpath()
 
+        // Cozy warm straw paddock or sunlit blue duck pond
         let floor = SKShapeNode(path: path)
         floor.fillColor = animalDef.id == "duck"
-            ? SKColor(happyFarmHex: "#6BC4E8")
-            : SKColor(happyFarmHex: "#D4A36A")
-        floor.strokeColor = SKColor(happyFarmHex: "#8B5E3C")
-        floor.lineWidth = 4.5
+            ? SKColor(happyFarmHex: "#73CBE8")
+            : SKColor(happyFarmHex: "#DFB87C")
+        floor.strokeColor = SKColor(happyFarmHex: "#7A4E2D")
+        floor.lineWidth = 5.0
         floor.lineJoin = .round
         baseGroup.addChild(floor)
 
-        // Inner cozy fence highlight
-        let fence = SKShapeNode(path: path)
-        fence.fillColor = .clear
-        fence.strokeColor = SKColor(happyFarmHex: "#FFF4DC")
-        fence.lineWidth = 2.0
-        fence.position = CGPoint(x: 0, y: 4)
-        baseGroup.addChild(fence)
+        // Hay-Day style crisp white ranch fence top rail
+        let fenceLower = SKShapeNode(path: path)
+        fenceLower.fillColor = .clear
+        fenceLower.strokeColor = SKColor(happyFarmHex: "#EFE5D1")
+        fenceLower.lineWidth = 3.2
+        fenceLower.position = CGPoint(x: 0, y: 5)
+        baseGroup.addChild(fenceLower)
 
-        // Wooden feeding trough
-        let trough = SKShapeNode(rectOf: CGSize(width: 28, height: 10), cornerRadius: 4)
-        trough.fillColor = SKColor(happyFarmHex: "#A66A38")
+        let fenceUpper = SKShapeNode(path: path)
+        fenceUpper.fillColor = .clear
+        fenceUpper.strokeColor = SKColor(happyFarmHex: "#FFFDF7")
+        fenceUpper.lineWidth = 3.0
+        fenceUpper.position = CGPoint(x: 0, y: 12)
+        baseGroup.addChild(fenceUpper)
+
+        // Corner wooden fence posts
+        for corner in [top, right, bottom, left] {
+            let post = SKShapeNode(rectOf: CGSize(width: 6, height: 18), cornerRadius: 2)
+            post.fillColor = SKColor(happyFarmHex: "#FFF8EB")
+            post.strokeColor = SKColor(happyFarmHex: "#6E4A30")
+            post.lineWidth = 1.6
+            post.position = CGPoint(x: corner.x, y: corner.y + 8)
+            baseGroup.addChild(post)
+        }
+
+        // Cozy hay feeding trough
+        let trough = SKShapeNode(rectOf: CGSize(width: 30, height: 11), cornerRadius: 4)
+        trough.fillColor = SKColor(happyFarmHex: "#B57842")
         trough.strokeColor = SKColor(happyFarmHex: "#4E342E")
         trough.lineWidth = 1.8
-        trough.position = CGPoint(x: 0, y: 18)
+        trough.position = CGPoint(x: 0, y: 20)
         baseGroup.addChild(trough)
     }
 
@@ -94,118 +111,66 @@ public final class AnimalPenNode: SKNode {
         animalsGroup.removeAllChildren()
 
         let slotOffsets: [CGPoint] = [
-            CGPoint(x: -26, y: 4),
-            CGPoint(x: 22, y: 2),
-            CGPoint(x: -4, y: -12),
-            CGPoint(x: -34, y: -14),
-            CGPoint(x: 28, y: -14),
-            CGPoint(x: 2, y: 12)
+            CGPoint(x: -34, y: 6),
+            CGPoint(x: 28, y: 4),
+            CGPoint(x: -4, y: -14),
+            CGPoint(x: -42, y: -16),
+            CGPoint(x: 34, y: -16),
+            CGPoint(x: 4, y: 12)
         ]
 
+        let spriteWidth: CGFloat = (animalDef.id == "chicken" || animalDef.id == "duck") ? 44 : 58
+        let spriteName = FarmArtCatalog.animalSpriteName(animalId: animalDef.id)
+
         for (idx, instance) in pen.animals.enumerated() {
-            let sprite = makeAnimalSprite(species: animalDef.id, accentHex: animalDef.accentColorHex)
-            sprite.position = slotOffsets[idx % slotOffsets.count]
-            sprite.zPosition = CGFloat(10 - idx)
+            let holder = SKNode()
+            holder.position = slotOffsets[idx % slotOffsets.count]
+            holder.zPosition = CGFloat(20 - idx)
+
+            let shadow = CozyArtworkFactory.makeSoftShadow(width: spriteWidth * 0.7, height: spriteWidth * 0.3, alpha: 0.25)
+            shadow.position = CGPoint(x: 0, y: -4)
+            holder.addChild(shadow)
+
+            let sprite = CozyArtworkFactory.makeSprite(named: spriteName, targetWidth: spriteWidth)
+            sprite.anchorPoint = CGPoint(x: 0.5, y: 0.16)
+            if idx.isMultiple(of: 2) {
+                sprite.xScale = -1.0 // Varied facing directions look natural!
+            }
+            holder.addChild(sprite)
 
             switch instance.status {
             case .hungry:
                 let sway = SKAction.repeatForever(
                     SKAction.sequence([
-                        SKAction.moveBy(x: 4, y: 0, duration: 1.1),
-                        SKAction.moveBy(x: -4, y: 0, duration: 1.1)
+                        SKAction.moveBy(x: 4, y: 0, duration: 1.2),
+                        SKAction.moveBy(x: -4, y: 0, duration: 1.2)
                     ])
                 )
-                sprite.run(sway)
+                holder.run(sway)
 
             case .producing:
                 let wander = SKAction.repeatForever(
                     SKAction.sequence([
-                        SKAction.moveBy(x: 6, y: 3, duration: 0.7),
-                        SKAction.moveBy(x: -6, y: 2, duration: 0.7),
-                        SKAction.moveBy(x: 0, y: -5, duration: 0.6)
+                        SKAction.moveBy(x: 7, y: 3, duration: 0.8),
+                        SKAction.moveBy(x: -7, y: 2, duration: 0.8),
+                        SKAction.moveBy(x: 0, y: -5, duration: 0.7)
                     ])
                 )
-                sprite.run(wander)
+                holder.run(wander)
 
             case .readyToCollect:
                 let hop = SKAction.repeatForever(
                     SKAction.sequence([
-                        SKAction.moveBy(x: 0, y: 7, duration: 0.28),
-                        SKAction.moveBy(x: 0, y: -7, duration: 0.28),
+                        SKAction.moveBy(x: 0, y: 8, duration: 0.28),
+                        SKAction.moveBy(x: 0, y: -8, duration: 0.28),
                         SKAction.wait(forDuration: 0.45)
                     ])
                 )
                 sprite.run(hop)
             }
 
-            animalsGroup.addChild(sprite)
+            animalsGroup.addChild(holder)
         }
-    }
-
-    private func makeAnimalSprite(species: String, accentHex: String) -> SKNode {
-        let root = SKNode()
-
-        let shadow = SKShapeNode(ellipseOf: CGSize(width: 22, height: 9))
-        shadow.fillColor = SKColor(happyFarmHex: "#4E342E", alpha: 0.24)
-        shadow.strokeColor = .clear
-        shadow.position = CGPoint(x: 0, y: -6)
-        root.addChild(shadow)
-
-        let bodySize: CGSize
-        switch species {
-        case "chicken", "duck":
-            bodySize = CGSize(width: 18, height: 15)
-        default:
-            bodySize = CGSize(width: 24, height: 17)
-        }
-
-        let body = SKShapeNode(ellipseOf: bodySize)
-        body.fillColor = SKColor(happyFarmHex: accentHex)
-        body.strokeColor = SKColor(happyFarmHex: "#4E342E")
-        body.lineWidth = 2.0
-        body.position = CGPoint(x: 0, y: 3)
-        root.addChild(body)
-
-        let head = SKShapeNode(circleOfRadius: species == "chicken" || species == "duck" ? 6.5 : 7.5)
-        head.fillColor = species == "sheep" ? SKColor(happyFarmHex: "#DFCBB5") : SKColor(happyFarmHex: accentHex)
-        head.strokeColor = SKColor(happyFarmHex: "#4E342E")
-        head.lineWidth = 1.8
-        head.position = CGPoint(x: -8, y: 11)
-        root.addChild(head)
-
-        // Species distinctive accent
-        switch species {
-        case "chicken":
-            let comb = SKShapeNode(circleOfRadius: 3.0)
-            comb.fillColor = SKColor(happyFarmHex: "#E34A3B")
-            comb.strokeColor = .clear
-            comb.position = CGPoint(x: -8, y: 18)
-            root.addChild(comb)
-        case "cow":
-            let spot = SKShapeNode(ellipseOf: CGSize(width: 8, height: 6))
-            spot.fillColor = SKColor(happyFarmHex: "#4E342E")
-            spot.strokeColor = .clear
-            spot.position = CGPoint(x: 3, y: 5)
-            root.addChild(spot)
-        case "duck":
-            let beak = SKShapeNode(ellipseOf: CGSize(width: 7, height: 4))
-            beak.fillColor = SKColor(happyFarmHex: "#F07D2B")
-            beak.strokeColor = SKColor(happyFarmHex: "#4E342E")
-            beak.lineWidth = 1.0
-            beak.position = CGPoint(x: -14, y: 10)
-            root.addChild(beak)
-        case "pig":
-            let snout = SKShapeNode(ellipseOf: CGSize(width: 7, height: 5))
-            snout.fillColor = SKColor(happyFarmHex: "#F28BA0")
-            snout.strokeColor = SKColor(happyFarmHex: "#4E342E")
-            snout.lineWidth = 1.0
-            snout.position = CGPoint(x: -14, y: 10)
-            root.addChild(snout)
-        default:
-            break
-        }
-
-        return root
     }
 
     private func rebuildStatusBadge(readyCount: Int, hungryCount: Int, pen: AnimalPenState, language: AppLanguage) {
@@ -218,37 +183,37 @@ public final class AnimalPenNode: SKNode {
             badgeText = "✦ ×\(readyCount)"
             borderHex = "#F6AE2D"
         } else if pen.animals.isEmpty {
-            badgeText = language == .vi ? "+ Mua" : "+ Adopt"
+            badgeText = language == .vi ? "+ Mua thú" : "+ Adopt"
             borderHex = "#56A846"
         } else if hungryCount > 0 {
-            badgeText = language == .vi ? "Đói ×\(hungryCount)" : "Feed ×\(hungryCount)"
+            badgeText = language == .vi ? "Cho ăn ×\(hungryCount)" : "Feed ×\(hungryCount)"
             borderHex = "#E86F51"
         } else {
             return
         }
 
         let badge = SKNode()
-        badge.position = CGPoint(x: 0, y: 46)
+        badge.position = CGPoint(x: 0, y: 54)
 
-        let label = SKLabelNode(fontNamed: "AvenirNext-Bold")
-        label.fontSize = 11
+        let label = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        label.fontSize = 11.5
         label.fontColor = SKColor(happyFarmHex: "#4E342E")
         label.verticalAlignmentMode = .center
         label.text = badgeText
 
-        let pillWidth = max(54, label.frame.width + 18)
-        let pill = SKShapeNode(rectOf: CGSize(width: pillWidth, height: 22), cornerRadius: 11)
-        pill.fillColor = SKColor(happyFarmHex: "#FFF8E7", alpha: 0.96)
+        let pillWidth = max(62, label.frame.width + 20)
+        let pill = SKShapeNode(rectOf: CGSize(width: pillWidth, height: 24), cornerRadius: 12)
+        pill.fillColor = SKColor(happyFarmHex: "#FFF8E7", alpha: 0.97)
         pill.strokeColor = SKColor(happyFarmHex: borderHex)
-        pill.lineWidth = 2.0
+        pill.lineWidth = 2.2
 
         badge.addChild(pill)
         badge.addChild(label)
 
         let bob = SKAction.repeatForever(
             SKAction.sequence([
-                SKAction.moveBy(x: 0, y: 4, duration: 0.65),
-                SKAction.moveBy(x: 0, y: -4, duration: 0.65)
+                SKAction.moveBy(x: 0, y: 4.5, duration: 0.65),
+                SKAction.moveBy(x: 0, y: -4.5, duration: 0.65)
             ])
         )
         badge.run(bob)

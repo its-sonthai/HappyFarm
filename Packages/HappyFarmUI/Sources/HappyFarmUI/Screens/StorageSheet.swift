@@ -1,4 +1,5 @@
 import HappyFarmCore
+import HappyFarmSpriteKit
 import SwiftUI
 
 public struct StorageSheet: View {
@@ -45,6 +46,21 @@ public struct StorageSheet: View {
             }
     }
 
+    private func artName(for item: ItemDefinition) -> String {
+        switch item.category {
+        case .crop:
+            return item.id
+        case .feed:
+            return "ui_seed_pouch"
+        case .animalProduct:
+            return "ui_chick"
+        case .processedGood:
+            return "ui_craft"
+        case .seed:
+            return "ui_seed_pouch"
+        }
+    }
+
     public var body: some View {
         NavigationStack {
             VStack(spacing: 12) {
@@ -59,12 +75,13 @@ public struct StorageSheet: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
+                        FarmArtImage(name: selectedBucket == .silo ? "ui_harvest_basket" : "ui_barn", size: 28)
                         Text(selectedBucket == .silo ? "Silo" : "Barn")
-                            .font(.subheadline.bold())
+                            .font(.system(size: 15, weight: .heavy, design: .rounded))
                             .foregroundStyle(CozyTheme.espressoOutline)
                         Spacer()
                         Text("\(usedCapacity) / \(maxCapacity)")
-                            .font(.subheadline.bold())
+                            .font(.system(size: 14, weight: .heavy, design: .rounded))
                             .foregroundStyle(ratio >= 1.0 ? CozyTheme.softCoral : CozyTheme.espressoOutline)
                     }
 
@@ -72,79 +89,63 @@ public struct StorageSheet: View {
                         .tint(ratio >= 1.0 ? CozyTheme.softCoral : (ratio >= 0.8 ? CozyTheme.honeyAmber : CozyTheme.leafGreen))
                 }
                 .padding()
-                .background(CozyTheme.warmCard)
-                .clipShape(RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusCard))
+                .background(Color(hex: "#FFFBF0"))
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color(hex: "#D4B180"), lineWidth: 1.8))
                 .padding(.horizontal)
 
                 if displayedItems.isEmpty {
                     Spacer()
-                    VStack(spacing: 8) {
-                        Image(systemName: selectedBucket == .silo ? "leaf.circle" : "shippingbox")
-                            .font(.system(size: 44))
-                            .foregroundStyle(CozyTheme.sageGrass)
-                        Text(
-                            language == .vi
-                                ? "Kho hiện đang trống."
-                                : "This storage is currently empty."
-                        )
-                        .font(.subheadline)
-                        .foregroundStyle(CozyTheme.espressoOutline.opacity(0.7))
+                    VStack(spacing: 10) {
+                        FarmArtImage(name: selectedBucket == .silo ? "ui_harvest_basket" : "ui_barn", size: 68)
+                            .opacity(0.75)
+                        Text(language == .vi ? "Kho hiện đang trống." : "This storage is currently empty.")
+                            .font(.system(size: 14, weight: .semibold, design: .rounded))
+                            .foregroundStyle(CozyTheme.espressoOutline.opacity(0.7))
                     }
                     Spacer()
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 10) {
                             ForEach(displayedItems, id: \.0.id) { item, qty in
-                                HStack(spacing: 12) {
+                                HStack(spacing: 10) {
+                                    ZStack {
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                            .fill(Color(hex: "#F4E2BC"))
+                                            .frame(width: 46, height: 46)
+                                        FarmArtImage(name: artName(for: item), size: 36)
+                                    }
+
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text("\(item.name.text(for: language))  ×\(qty)")
-                                            .font(.headline)
+                                            .font(.system(size: 14, weight: .heavy, design: .rounded))
                                             .foregroundStyle(CozyTheme.espressoOutline)
                                         Text(
                                             language == .vi
-                                                ? "Giá bán: \(item.baseSellPrice) Xu / cái"
-                                                : "Sell price: \(item.baseSellPrice) Coins each"
+                                                ? "Giá: \(item.baseSellPrice) Xu / cái"
+                                                : "Price: \(item.baseSellPrice) Coins"
                                         )
-                                        .font(.caption)
+                                        .font(.system(size: 12, weight: .medium, design: .rounded))
                                         .foregroundStyle(CozyTheme.espressoOutline.opacity(0.7))
                                     }
 
                                     Spacer()
 
-                                    Button {
-                                        CozyHaptics.lightTap()
+                                    CozyGlossyActionButton(title: language == .vi ? "Bán 1" : "Sell 1", palette: .honeyAmber) {
                                         onSellItem(item.id, 1)
-                                    } label: {
-                                        Text(language == .vi ? "Bán 1" : "Sell 1")
-                                            .font(.caption.bold())
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 8)
-                                            .background(CozyTheme.honeyAmber.opacity(0.85))
-                                            .foregroundStyle(CozyTheme.espressoOutline)
-                                            .clipShape(RoundedRectangle(cornerRadius: 10))
                                     }
-                                    .buttonStyle(CozyPressButtonStyle())
 
-                                    Button {
+                                    CozyGlossyActionButton(title: "+\(item.baseSellPrice * qty)", palette: .leafGreen) {
                                         CozyHaptics.success()
                                         onSellItem(item.id, qty)
-                                    } label: {
-                                        Text(language == .vi ? "Bán hết (+\(item.baseSellPrice * qty))" : "All (+\(item.baseSellPrice * qty))")
-                                            .font(.caption.bold())
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 8)
-                                            .background(CozyTheme.leafGreen)
-                                            .foregroundStyle(.white)
-                                            .clipShape(RoundedRectangle(cornerRadius: 10))
                                     }
-                                    .buttonStyle(CozyPressButtonStyle())
                                 }
                                 .padding(12)
-                                .background(CozyTheme.warmCard)
-                                .clipShape(RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusCard))
+                                .background(Color(hex: "#FFFBF0"))
+                                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusCard)
-                                        .stroke(CozyTheme.espressoOutline.opacity(0.16), lineWidth: 1.5)
+                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                        .stroke(Color(hex: "#D4B180"), lineWidth: 1.8)
                                 )
                             }
                         }
@@ -153,7 +154,7 @@ public struct StorageSheet: View {
                 }
             }
             .padding(.top, 8)
-            .background(CozyTheme.vanillaCream.ignoresSafeArea())
+            .background(Color(hex: "#FBF1D9").ignoresSafeArea())
             .navigationTitle(language == .vi ? "Kho Lưu Trữ (Silo & Barn)" : "Farm Storage")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

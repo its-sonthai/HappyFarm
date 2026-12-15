@@ -1,4 +1,5 @@
 import HappyFarmCore
+import HappyFarmSpriteKit
 import SwiftUI
 
 public struct PenInspectorCard: View {
@@ -53,17 +54,18 @@ public struct PenInspectorCard: View {
             }.min()
 
             VStack(alignment: .leading, spacing: 10) {
-                HStack {
+                HStack(spacing: 10) {
+                    FarmArtImage(name: FarmArtCatalog.animalSpriteName(animalId: def.id), size: 38)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(def.penName.text(for: language)) • \(pen.animals.count)/\(capacity)")
-                            .font(.subheadline.bold())
+                            .font(.system(size: 14, weight: .heavy, design: .rounded))
                             .foregroundStyle(CozyTheme.espressoOutline)
                         Text(
                             language == .vi
                                 ? "Bậc \(pen.tier) • \(feedName): ×\(feedOwned)"
                                 : "Tier \(pen.tier) • \(feedName): ×\(feedOwned)"
                         )
-                        .font(.caption2)
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .foregroundStyle(CozyTheme.espressoOutline.opacity(0.7))
                     }
                     Spacer()

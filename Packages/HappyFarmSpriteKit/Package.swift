@@ -21,6 +21,9 @@ let package = Package(
             name: "HappyFarmSpriteKit",
             dependencies: [
                 .product(name: "HappyFarmCore", package: "HappyFarmCore")
+            ],
+            resources: [
+                .process("Resources")
             ]
         ),
         .testTarget(

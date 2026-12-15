@@ -1,4 +1,5 @@
 import HappyFarmCore
+import HappyFarmSpriteKit
 import SwiftUI
 
 public struct SeedShopSheet: View {
@@ -31,23 +32,15 @@ public struct SeedShopSheet: View {
                 }
                 .padding()
             }
-            .background(CozyTheme.vanillaCream.ignoresSafeArea())
+            .background(Color(hex: "#FBF1D9").ignoresSafeArea())
             .navigationTitle(language == .vi ? "Cửa Hàng Hạt Giống" : "Seed Shop")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(language == .vi ? "Đóng" : "Close") {
-                        onClose()
-                    }
-                    .foregroundStyle(CozyTheme.espressoOutline)
+                    Button(language == .vi ? "Đóng" : "Close") { onClose() }
+                        .foregroundStyle(CozyTheme.espressoOutline)
                 }
                 ToolbarItem(placement: .principal) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "dollarsign.circle.fill")
-                            .foregroundStyle(CozyTheme.honeyAmber)
-                        Text("\(state.player.coins)")
-                            .font(.headline.bold())
-                            .foregroundStyle(CozyTheme.espressoOutline)
-                    }
+                    CozyResourcePill(artName: "ui_coin", value: "\(state.player.coins)")
                 }
             }
         }
@@ -63,24 +56,26 @@ public struct SeedShopSheet: View {
 
         HStack(spacing: 12) {
             ZStack {
-                Circle()
-                    .fill(Color(hex: crop.accentColorHex).opacity(isUnlocked ? 0.25 : 0.1))
-                    .frame(width: 52, height: 52)
-                Circle()
-                    .fill(Color(hex: crop.accentColorHex).opacity(isUnlocked ? 1.0 : 0.35))
-                    .frame(width: 28, height: 28)
-                    .overlay(Circle().stroke(CozyTheme.espressoOutline, lineWidth: 2))
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color(hex: "#F4E2BC"))
+                    .frame(width: 60, height: 60)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .stroke(Color(hex: "#C9A16B"), lineWidth: 1.8)
+                    )
+                FarmArtImage(name: FarmArtCatalog.cropSpriteName(cropId: crop.id), size: 48)
+                    .opacity(isUnlocked ? 1.0 : 0.4)
             }
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Text(crop.name.text(for: language))
-                        .font(.headline)
+                        .font(.system(size: 15, weight: .heavy, design: .rounded))
                         .foregroundStyle(CozyTheme.espressoOutline)
                     if owned > 0 {
                         Text("×\(owned)")
-                            .font(.caption.bold())
-                            .padding(.horizontal, 6)
+                            .font(.system(size: 11, weight: .heavy, design: .rounded))
+                            .padding(.horizontal, 7)
                             .padding(.vertical, 2)
                             .background(CozyTheme.leafGreen.opacity(0.18))
                             .foregroundStyle(CozyTheme.leafGreen)
@@ -90,23 +85,21 @@ public struct SeedShopSheet: View {
 
                 Text(
                     language == .vi
-                        ? "Thời gian: \(DurationFormatter.shortLabel(seconds: crop.growDurationSeconds, language: .vi)) • Thu \(crop.harvestYield) • Bán \(sellPrice) Xu"
+                        ? "Lớn: \(DurationFormatter.shortLabel(seconds: crop.growDurationSeconds, language: .vi)) • Thu \(crop.harvestYield) • Bán \(sellPrice) Xu"
                         : "Grow: \(DurationFormatter.shortLabel(seconds: crop.growDurationSeconds, language: .en)) • Yield \(crop.harvestYield) • Sell \(sellPrice)"
                 )
-                .font(.caption)
-                .foregroundStyle(CozyTheme.espressoOutline.opacity(0.72))
+                .font(.system(size: 12, weight: .medium, design: .rounded))
+                .foregroundStyle(CozyTheme.espressoOutline.opacity(0.75))
             }
 
             Spacer()
 
             if isUnlocked {
                 VStack(spacing: 6) {
-                    buyButton(title: "×1 • \(crop.seedCost)", enabled: canBuy1) {
-                        CozyHaptics.lightTap()
+                    CozyGlossyActionButton(title: "×1 • \(crop.seedCost)", palette: .honeyAmber, enabled: canBuy1) {
                         onBuySeed(crop.id, 1)
                     }
-                    buyButton(title: "×5 • \(crop.seedCost * 5)", enabled: canBuy5) {
-                        CozyHaptics.lightTap()
+                    CozyGlossyActionButton(title: "×5 • \(crop.seedCost * 5)", palette: .leafGreen, enabled: canBuy5) {
                         onBuySeed(crop.id, 5)
                     }
                 }
@@ -115,33 +108,21 @@ public struct SeedShopSheet: View {
                     language == .vi ? "Cấp \(crop.unlockLevel)" : "Lv \(crop.unlockLevel)",
                     systemImage: "lock.fill"
                 )
-                .font(.caption.bold())
+                .font(.system(size: 12, weight: .bold, design: .rounded))
                 .foregroundStyle(CozyTheme.espressoOutline.opacity(0.65))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
-                .background(CozyTheme.espressoOutline.opacity(0.08))
+                .background(Color(hex: "#EADBC0"))
                 .clipShape(Capsule())
             }
         }
         .padding(12)
-        .background(CozyTheme.warmCard)
-        .clipShape(RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusCard))
+        .background(Color(hex: "#FFFBF0"))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusCard)
-                .stroke(CozyTheme.espressoOutline.opacity(0.18), lineWidth: 1.5)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(Color(hex: "#D4B180"), lineWidth: 2)
         )
-    }
-
-    private func buyButton(title: String, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.caption.bold())
-                .frame(minWidth: 78, minHeight: 32)
-                .foregroundStyle(enabled ? CozyTheme.espressoOutline : CozyTheme.espressoOutline.opacity(0.45))
-                .background(enabled ? CozyTheme.honeyAmber : CozyTheme.espressoOutline.opacity(0.1))
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-        }
-        .buttonStyle(CozyPressButtonStyle())
-        .disabled(!enabled)
+        .shadow(color: Color(hex: "#8C5E35").opacity(0.12), radius: 4, y: 3)
     }
 }

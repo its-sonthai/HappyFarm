@@ -1,4 +1,5 @@
 import HappyFarmCore
+import HappyFarmSpriteKit
 import SwiftUI
 
 public struct FactoryDirectorySheet: View {
@@ -34,7 +35,7 @@ public struct FactoryDirectorySheet: View {
                 }
                 .padding()
             }
-            .background(CozyTheme.vanillaCream.ignoresSafeArea())
+            .background(Color(hex: "#FBF1D9").ignoresSafeArea())
             .navigationTitle(language == .vi ? "Nhà Máy Chế Biến" : "Production Buildings")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -42,13 +43,7 @@ public struct FactoryDirectorySheet: View {
                         .foregroundStyle(CozyTheme.espressoOutline)
                 }
                 ToolbarItem(placement: .principal) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "dollarsign.circle.fill")
-                            .foregroundStyle(CozyTheme.honeyAmber)
-                        Text("\(state.player.coins)")
-                            .font(.headline.bold())
-                            .foregroundStyle(CozyTheme.espressoOutline)
-                    }
+                    CozyResourcePill(artName: "ui_coin", value: "\(state.player.coins)")
                 }
             }
         }
@@ -62,29 +57,28 @@ public struct FactoryDirectorySheet: View {
 
         HStack(spacing: 12) {
             ZStack {
-                RoundedRectangle(cornerRadius: 14)
-                    .fill(Color(hex: building.accentColorHex).opacity(isUnlocked ? 0.85 : 0.25))
-                    .frame(width: 52, height: 52)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color(hex: "#F4E2BC"))
+                    .frame(width: 64, height: 64)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 14)
-                            .stroke(CozyTheme.espressoOutline.opacity(0.4), lineWidth: 1.8)
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .stroke(Color(hex: "#C9A16B"), lineWidth: 1.8)
                     )
-                Image(systemName: "building.2.fill")
-                    .font(.title3)
-                    .foregroundStyle(.white)
+                FarmArtImage(name: FarmArtCatalog.buildingSpriteName(buildingId: building.id), size: 54)
+                    .opacity(isUnlocked ? 1.0 : 0.4)
             }
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(building.name.text(for: language))
-                    .font(.headline)
+                    .font(.system(size: 15, weight: .heavy, design: .rounded))
                     .foregroundStyle(CozyTheme.espressoOutline)
                 Text(
                     language == .vi
                         ? "\(recipeCount) công thức chế biến"
                         : "\(recipeCount) crafting recipes"
                 )
-                .font(.caption)
-                .foregroundStyle(CozyTheme.espressoOutline.opacity(0.7))
+                .font(.system(size: 12, weight: .medium, design: .rounded))
+                .foregroundStyle(CozyTheme.espressoOutline.opacity(0.72))
 
                 if let instance = builtInstance {
                     Text(
@@ -92,7 +86,7 @@ public struct FactoryDirectorySheet: View {
                             ? "Bậc \(instance.upgradeLevel) • Đang chạy: \(instance.queue.count) • Sẵn sàng: \(instance.completedOutputs.count)"
                             : "Lv \(instance.upgradeLevel) • Queued: \(instance.queue.count) • Ready: \(instance.completedOutputs.count)"
                     )
-                    .font(.caption2.bold())
+                    .font(.system(size: 11, weight: .bold, design: .rounded))
                     .foregroundStyle(CozyTheme.leafGreen)
                 }
             }
@@ -101,50 +95,34 @@ public struct FactoryDirectorySheet: View {
 
             if !isUnlocked {
                 Label("Lv \(building.unlockLevel)", systemImage: "lock.fill")
-                    .font(.caption.bold())
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
                     .foregroundStyle(CozyTheme.espressoOutline.opacity(0.6))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
-                    .background(CozyTheme.espressoOutline.opacity(0.08))
+                    .background(Color(hex: "#EADBC0"))
                     .clipShape(Capsule())
             } else if let instance = builtInstance {
-                Button {
-                    CozyHaptics.lightTap()
+                CozyGlossyActionButton(title: language == .vi ? "Mở xưởng" : "Open", palette: .leafGreen) {
                     onOpenBuilding(instance.id)
-                } label: {
-                    Text(language == .vi ? "Mở xưởng" : "Open")
-                        .font(.caption.bold())
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(CozyTheme.leafGreen)
-                        .foregroundStyle(.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
-                .buttonStyle(CozyPressButtonStyle())
             } else {
                 let canBuild = state.player.coins >= building.buildCost
-                Button {
-                    CozyHaptics.lightTap()
+                CozyGlossyActionButton(
+                    title: language == .vi ? "Xây • \(building.buildCost)" : "Build • \(building.buildCost)",
+                    palette: .honeyAmber,
+                    enabled: canBuild
+                ) {
                     onStartPlaceBuilding(building.id)
-                } label: {
-                    Text(language == .vi ? "Xây • \(building.buildCost)" : "Build • \(building.buildCost)")
-                        .font(.caption.bold())
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(canBuild ? CozyTheme.honeyAmber : CozyTheme.espressoOutline.opacity(0.12))
-                        .foregroundStyle(canBuild ? CozyTheme.espressoOutline : CozyTheme.espressoOutline.opacity(0.45))
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
-                .buttonStyle(CozyPressButtonStyle())
-                .disabled(!canBuild)
             }
         }
         .padding(12)
-        .background(CozyTheme.warmCard)
-        .clipShape(RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusCard))
+        .background(Color(hex: "#FFFBF0"))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusCard)
-                .stroke(CozyTheme.espressoOutline.opacity(0.18), lineWidth: 1.5)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(Color(hex: "#D4B180"), lineWidth: 2)
         )
+        .shadow(color: Color(hex: "#8C5E35").opacity(0.12), radius: 4, y: 3)
     }
 }

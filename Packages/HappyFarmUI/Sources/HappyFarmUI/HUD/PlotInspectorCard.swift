@@ -1,4 +1,5 @@
 import HappyFarmCore
+import HappyFarmSpriteKit
 import SwiftUI
 
 public struct PlotInspectorCard: View {
@@ -182,22 +183,20 @@ public struct PlotInspectorCard: View {
                     ForEach(ownedCrops) { crop in
                         let qty = state.storage.quantity(of: crop.seedItemId)
                         Button {
+                            CozyHaptics.lightTap()
                             onPlant(crop.id)
                         } label: {
                             HStack(spacing: 6) {
-                                Circle()
-                                    .fill(Color(hex: crop.accentColorHex))
-                                    .frame(width: 14, height: 14)
-                                    .overlay(Circle().stroke(CozyTheme.espressoOutline, lineWidth: 1))
+                                FarmArtImage(name: FarmArtCatalog.cropSpriteName(cropId: crop.id), size: 24)
                                 Text("\(crop.name.text(for: language)) (×\(qty))")
-                                    .font(.caption.bold())
+                                    .font(.system(size: 12, weight: .bold, design: .rounded))
                                     .foregroundStyle(CozyTheme.espressoOutline)
                             }
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
-                            .background(CozyTheme.warmCard)
+                            .background(Color(hex: "#FFFBF0"))
                             .clipShape(Capsule())
-                            .overlay(Capsule().stroke(CozyTheme.espressoOutline.opacity(0.25), lineWidth: 1.5))
+                            .overlay(Capsule().stroke(Color(hex: "#C9A16B"), lineWidth: 1.8))
                         }
                         .buttonStyle(CozyPressButtonStyle())
                     }

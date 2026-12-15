@@ -1,4 +1,5 @@
 import HappyFarmCore
+import HappyFarmSpriteKit
 import SwiftUI
 
 public struct AnimalShopSheet: View {
@@ -37,7 +38,7 @@ public struct AnimalShopSheet: View {
                 }
                 .padding()
             }
-            .background(CozyTheme.vanillaCream.ignoresSafeArea())
+            .background(Color(hex: "#FBF1D9").ignoresSafeArea())
             .navigationTitle(language == .vi ? "Cửa Hàng Chăn Nuôi" : "Animal Shop")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -45,13 +46,7 @@ public struct AnimalShopSheet: View {
                         .foregroundStyle(CozyTheme.espressoOutline)
                 }
                 ToolbarItem(placement: .principal) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "dollarsign.circle.fill")
-                            .foregroundStyle(CozyTheme.honeyAmber)
-                        Text("\(state.player.coins)")
-                            .font(.headline.bold())
-                            .foregroundStyle(CozyTheme.espressoOutline)
-                    }
+                    CozyResourcePill(artName: "ui_coin", value: "\(state.player.coins)")
                 }
             }
         }
@@ -68,27 +63,26 @@ public struct AnimalShopSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 14)
-                        .fill(Color(hex: animal.accentColorHex).opacity(isUnlocked ? 0.65 : 0.2))
-                        .frame(width: 52, height: 52)
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Color(hex: "#F4E2BC"))
+                        .frame(width: 62, height: 62)
                         .overlay(
-                            RoundedRectangle(cornerRadius: 14)
-                                .stroke(CozyTheme.espressoOutline.opacity(0.35), lineWidth: 1.8)
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .stroke(Color(hex: "#C9A16B"), lineWidth: 1.8)
                         )
-                    Image(systemName: "pawprint.fill")
-                        .font(.title3)
-                        .foregroundStyle(CozyTheme.espressoOutline)
+                    FarmArtImage(name: FarmArtCatalog.animalSpriteName(animalId: animal.id), size: 50)
+                        .opacity(isUnlocked ? 1.0 : 0.4)
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Text(animal.name.text(for: language))
-                            .font(.headline)
+                            .font(.system(size: 16, weight: .heavy, design: .rounded))
                             .foregroundStyle(CozyTheme.espressoOutline)
                         if let pen = builtPen {
                             let cap = animal.tierSpec(for: pen.tier)?.capacity ?? 3
                             Text("\(pen.animals.count)/\(cap)")
-                                .font(.caption.bold())
+                                .font(.system(size: 11, weight: .heavy, design: .rounded))
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
                                 .background(CozyTheme.leafGreen.opacity(0.18))
@@ -102,12 +96,12 @@ public struct AnimalShopSheet: View {
                             ? "Tạo: \(productName) (\(productPrice) Xu) • \(DurationFormatter.shortLabel(seconds: animal.productionDurationSeconds, language: .vi))"
                             : "Produces: \(productName) (\(productPrice) Coins) • \(DurationFormatter.shortLabel(seconds: animal.productionDurationSeconds, language: .en))"
                     )
-                    .font(.caption)
+                    .font(.system(size: 12, weight: .medium, design: .rounded))
                     .foregroundStyle(CozyTheme.espressoOutline.opacity(0.75))
 
                     Text(language == .vi ? "Thức ăn: \(feedName)" : "Feed: \(feedName)")
-                        .font(.caption2)
-                        .foregroundStyle(CozyTheme.espressoOutline.opacity(0.65))
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundStyle(CozyTheme.espressoOutline.opacity(0.62))
                 }
 
                 Spacer()
@@ -118,7 +112,7 @@ public struct AnimalShopSheet: View {
                     language == .vi ? "Mở khóa ở Cấp \(animal.unlockLevel)" : "Unlocks at Level \(animal.unlockLevel)",
                     systemImage: "lock.fill"
                 )
-                .font(.caption.bold())
+                .font(.system(size: 12, weight: .bold, design: .rounded))
                 .foregroundStyle(CozyTheme.espressoOutline.opacity(0.6))
             } else if let pen = builtPen {
                 let cap = animal.tierSpec(for: pen.tier)?.capacity ?? 3
@@ -126,76 +120,51 @@ public struct AnimalShopSheet: View {
                 let nextTier = animal.tierSpec(for: pen.tier + 1)
 
                 HStack(spacing: 8) {
-                    Button {
+                    CozyGlossyActionButton(
+                        title: pen.animals.count >= cap
+                            ? (language == .vi ? "Chuồng đầy" : "Pen Full")
+                            : (language == .vi ? "Mua +1 • \(animal.animalCost) Xu" : "Adopt +1 • \(animal.animalCost)"),
+                        palette: .leafGreen,
+                        enabled: canBuy
+                    ) {
                         CozyHaptics.success()
                         onBuyAnimal(pen.id)
-                    } label: {
-                        Text(
-                            pen.animals.count >= cap
-                                ? (language == .vi ? "Chuồng đầy" : "Pen Full")
-                                : (language == .vi ? "Mua +1 • \(animal.animalCost) Xu" : "Adopt +1 • \(animal.animalCost)")
-                        )
-                        .font(.caption.bold())
-                        .frame(maxWidth: .infinity, minHeight: 38)
-                        .background(canBuy ? CozyTheme.leafGreen : CozyTheme.espressoOutline.opacity(0.12))
-                        .foregroundStyle(canBuy ? .white : CozyTheme.espressoOutline.opacity(0.45))
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
                     }
-                    .buttonStyle(CozyPressButtonStyle())
-                    .disabled(!canBuy)
 
                     if let nextTier {
                         let canUpgrade = state.player.level >= nextTier.requiredLevel && state.player.coins >= nextTier.upgradeCostCoins
-                        Button {
+                        CozyGlossyActionButton(
+                            title: state.player.level < nextTier.requiredLevel
+                                ? "Lv \(nextTier.requiredLevel)"
+                                : (language == .vi ? "Nâng bậc \(nextTier.tier) • \(nextTier.upgradeCostCoins)" : "Tier \(nextTier.tier) • \(nextTier.upgradeCostCoins)"),
+                            palette: .honeyAmber,
+                            enabled: canUpgrade
+                        ) {
                             CozyHaptics.success()
                             onUpgradePen(pen.id)
-                        } label: {
-                            Text(
-                                state.player.level < nextTier.requiredLevel
-                                    ? "Lv \(nextTier.requiredLevel)"
-                                    : (language == .vi ? "Nâng bậc \(nextTier.tier) • \(nextTier.upgradeCostCoins)" : "Tier \(nextTier.tier) • \(nextTier.upgradeCostCoins)")
-                            )
-                            .font(.caption.bold())
-                            .padding(.horizontal, 12)
-                            .frame(minHeight: 38)
-                            .background(canUpgrade ? CozyTheme.honeyAmber : CozyTheme.espressoOutline.opacity(0.12))
-                            .foregroundStyle(canUpgrade ? CozyTheme.espressoOutline : CozyTheme.espressoOutline.opacity(0.45))
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
                         }
-                        .buttonStyle(CozyPressButtonStyle())
-                        .disabled(!canUpgrade)
                     }
                 }
             } else {
                 let canBuild = state.player.coins >= animal.penBuildCost
-                Button {
-                    CozyHaptics.lightTap()
+                CozyGlossyActionButton(
+                    title: language == .vi
+                        ? "Xây \(animal.penName.vi) • \(animal.penBuildCost) Xu"
+                        : "Build \(animal.penName.en) • \(animal.penBuildCost) Coins",
+                    palette: .honeyAmber,
+                    enabled: canBuild
+                ) {
                     onStartPlacePen(animal.id)
-                } label: {
-                    HStack {
-                        Image(systemName: "hammer.fill")
-                        Text(
-                            language == .vi
-                                ? "Xây \(animal.penName.vi) • \(animal.penBuildCost) Xu"
-                                : "Build \(animal.penName.en) • \(animal.penBuildCost) Coins"
-                        )
-                    }
-                    .font(.caption.bold())
-                    .frame(maxWidth: .infinity, minHeight: 40)
-                    .background(canBuild ? CozyTheme.honeyAmber : CozyTheme.espressoOutline.opacity(0.12))
-                    .foregroundStyle(canBuild ? CozyTheme.espressoOutline : CozyTheme.espressoOutline.opacity(0.45))
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
-                .buttonStyle(CozyPressButtonStyle())
-                .disabled(!canBuild)
             }
         }
         .padding(14)
-        .background(CozyTheme.warmCard)
-        .clipShape(RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusCard))
+        .background(Color(hex: "#FFFBF0"))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusCard)
-                .stroke(CozyTheme.espressoOutline.opacity(0.18), lineWidth: 1.5)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(Color(hex: "#D4B180"), lineWidth: 2)
         )
+        .shadow(color: Color(hex: "#8C5E35").opacity(0.12), radius: 4, y: 3)
     }
 }

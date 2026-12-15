@@ -30,4 +30,42 @@ final class IsometricProjectionTests: XCTestCase {
             projection.zPosition(for: backTile, layer: .farmPlot)
         )
     }
+
+    @MainActor
+    func testAllBundledStorybookSpritesLoadCleanly() {
+        let requiredSprites = [
+            "ground_meadow",
+            "landmark_farmhouse",
+            "landmark_order_truck",
+            "prop_oak_tree",
+            "prop_apple_tree",
+            "prop_wishing_well",
+            "prop_fence_flowers",
+            "char_girl",
+            "char_boy",
+            "pet_corgi",
+            "pet_kitten",
+            "plot_soil_dry",
+            "plot_soil_watered",
+            "building_feed_mill",
+            "building_bakery",
+            "building_dairy_factory",
+            "building_juice_factory",
+            "building_jam_factory",
+            "crop_wheat", "crop_carrot", "crop_corn", "crop_potato", "crop_rice",
+            "crop_tomato", "crop_strawberry", "crop_sunflower", "crop_watermelon", "crop_pumpkin",
+            "animal_chicken", "animal_cow", "animal_duck", "animal_sheep", "animal_goat", "animal_pig",
+            "ui_coin", "ui_gem", "ui_water_can", "ui_harvest_basket",
+            "ui_seed_pouch", "ui_barn", "ui_chick", "ui_craft"
+        ]
+
+        for name in requiredSprites {
+            let tex = FarmArtCatalog.texture(named: name)
+            XCTAssertNotNil(tex, "Missing bundled sprite texture: \(name)")
+            if let tex {
+                XCTAssertGreaterThan(tex.size().width, 10, "Zero-width texture: \(name)")
+                XCTAssertGreaterThan(tex.size().height, 10, "Zero-height texture: \(name)")
+            }
+        }
+    }
 }

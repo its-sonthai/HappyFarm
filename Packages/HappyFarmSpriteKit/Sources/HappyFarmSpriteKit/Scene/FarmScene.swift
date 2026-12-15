@@ -13,12 +13,14 @@ public final class FarmScene: SKScene {
     }
 
     private let terrainLayer = SKNode()
-    private let landmarkLayer = SKNode()
+    private let pathLayer = SKNode()
     private let placementHighlightLayer = SKNode()
     private let plotLayer = SKNode()
+    private let landmarkLayer = SKNode()
     private let structureLayer = SKNode()
     private let fxLayer = SKNode()
     private let cameraNode = SKCameraNode()
+    private var atmosphereOverlay: SKNode?
 
     private var plotNodes: [UUID: PlotNode] = [:]
     private var penNodes: [UUID: AnimalPenNode] = [:]
@@ -38,22 +40,27 @@ public final class FarmScene: SKScene {
     private var currentCatalog: GameCatalog?
 
     private let minCameraScale: CGFloat = 0.55
-    private let maxCameraScale: CGFloat = 1.95
+    private let maxCameraScale: CGFloat = 1.90
 
     public override init(size: CGSize) {
         super.init(size: size)
         self.scaleMode = .resizeFill
-        self.backgroundColor = SKColor(happyFarmHex: "#76A84E")
+        self.backgroundColor = SKColor(happyFarmHex: "#8BC058")
 
         addChild(terrainLayer)
+        addChild(pathLayer)
         addChild(placementHighlightLayer)
-        addChild(landmarkLayer)
         addChild(plotLayer)
+        addChild(landmarkLayer)
         addChild(structureLayer)
         addChild(fxLayer)
 
         camera = cameraNode
         addChild(cameraNode)
+
+        let overlay = CozyArtworkFactory.makeGoldenHourOverlay(size: CGSize(width: 900, height: 1200))
+        cameraNode.addChild(overlay)
+        atmosphereOverlay = overlay
     }
 
     @available(*, unavailable)
@@ -193,13 +200,9 @@ public final class FarmScene: SKScene {
     }
 
     public func centerCameraOnFarm(catalog: GameCatalog) {
-        let starter = catalog.world.startingUnlockedRect
-        let centerCoord = GridCoord(
-            x: starter.x + starter.width / 2,
-            y: starter.y + starter.height / 2
-        )
-        cameraNode.position = projection.gridToWorld(centerCoord)
-        cameraNode.setScale(1.05)
+        let focusCoord = GridCoord(x: 14, y: 14)
+        cameraNode.position = projection.gridToWorld(focusCoord)
+        cameraNode.setScale(0.95)
     }
 
     // MARK: - Camera Controls
@@ -359,50 +362,121 @@ public final class FarmScene: SKScene {
         }
     }
 
-    // MARK: - Private Builders
+    // MARK: - Lush Painterly Meadow, Paths, Trees & Living Chibi Villagers
 
     private func rebuildTerrainAndLandmarks(state: FarmState, catalog: GameCatalog) {
         terrainLayer.removeAllChildren()
+        pathLayer.removeAllChildren()
         landmarkLayer.removeAllChildren()
 
-        let minTile = 2
-        let maxTile = min(30, catalog.world.gridWidth)
-        for y in minTile..<maxTile {
-            for x in minTile..<maxTile {
-                let coord = GridCoord(x: x, y: y)
-                let unlocked = WorldLayoutQueries.isTileUnlocked(coord, state: state, catalog: catalog)
-                let tile = CozyArtworkFactory.makeGrassTile(coord: coord, isUnlocked: unlocked, projection: projection)
-                tile.position = projection.gridToWorld(coord)
-                tile.zPosition = projection.zPosition(for: coord, layer: .terrain)
-                terrainLayer.addChild(tile)
+        // 1. Seamless tiled painterly gouache meadow covering the whole valley (NO ugly dark grid!)
+        let centerWorld = projection.gridToWorld(GridCoord(x: 16, y: 16))
+        if let meadowTex = FarmArtCatalog.texture(named: "ground_meadow") {
+            let patchSize: CGFloat = 384
+            for row in -4...4 {
+                for col in -4...4 {
+                    let patch = SKSpriteNode(texture: meadowTex, size: CGSize(width: patchSize, height: patchSize))
+                    patch.position = CGPoint(
+                        x: centerWorld.x + CGFloat(col) * patchSize,
+                        y: centerWorld.y + CGFloat(row) * patchSize
+                    )
+                    patch.zPosition = -100
+                    terrainLayer.addChild(patch)
+                }
             }
         }
 
+        // 2. Warm sunlit sandy flagstones connecting Farmhouse, Plot Garden, and Order Board
+        let pathCoords: [GridCoord] = [
+            GridCoord(x: 13, y: 12), GridCoord(x: 13, y: 13), GridCoord(x: 13, y: 14),
+            GridCoord(x: 13, y: 15), GridCoord(x: 13, y: 16), GridCoord(x: 12, y: 16),
+            GridCoord(x: 12, y: 17), GridCoord(x: 12, y: 18),
+            GridCoord(x: 14, y: 12), GridCoord(x: 15, y: 12), GridCoord(x: 16, y: 12),
+            GridCoord(x: 17, y: 12), GridCoord(x: 17, y: 13), GridCoord(x: 17, y: 14),
+            GridCoord(x: 14, y: 15), GridCoord(x: 15, y: 15), GridCoord(x: 16, y: 15)
+        ]
+        for coord in pathCoords {
+            let tile = CozyArtworkFactory.makeSunlitPathTile(projection: projection)
+            tile.position = projection.gridToWorld(coord)
+            tile.zPosition = projection.zPosition(for: coord, layer: .groundOverlay, subOffset: -20)
+            pathLayer.addChild(tile)
+        }
+
+        // 3. Hero Farmhouse
         let fhRect = catalog.world.farmhouseRect
-        let fhCenter = GridCoord(x: fhRect.x + fhRect.width / 2, y: fhRect.y + fhRect.height / 2)
         let farmhouse = CozyArtworkFactory.makeFarmhouseNode()
-        farmhouse.position = projection.gridToWorld(fhCenter)
-        farmhouse.zPosition = projection.zPosition(for: GridCoord(x: fhRect.maxXExclusive - 1, y: fhRect.maxYExclusive - 1), layer: .cropOrEntity)
+        farmhouse.position = worldCenter(for: fhRect)
+        farmhouse.zPosition = projection.zPosition(
+            for: GridCoord(x: fhRect.maxXExclusive - 1, y: fhRect.maxYExclusive - 1),
+            layer: .cropOrEntity
+        )
         landmarkLayer.addChild(farmhouse)
 
-        let pupCoord = GridCoord(x: fhRect.maxXExclusive, y: fhRect.minY + 1)
-        let pup = CozyArtworkFactory.makeFarmPupNode()
-        pup.position = projection.gridToWorld(pupCoord)
-        pup.zPosition = projection.zPosition(for: pupCoord, layer: .cropOrEntity, subOffset: 0.5)
-        landmarkLayer.addChild(pup)
-
+        // 4. Village Order Board & Vintage Red Delivery Truck
         let obRect = catalog.world.orderBoardRect
-        let obCenter = GridCoord(x: obRect.x + obRect.width / 2, y: obRect.y + obRect.height / 2)
         let orderBoard = CozyArtworkFactory.makeOrderBoardNode()
-        orderBoard.position = projection.gridToWorld(obCenter)
-        orderBoard.zPosition = projection.zPosition(for: GridCoord(x: obRect.maxXExclusive - 1, y: obRect.maxYExclusive - 1), layer: .cropOrEntity)
+        orderBoard.position = worldCenter(for: obRect)
+        orderBoard.zPosition = projection.zPosition(
+            for: GridCoord(x: obRect.maxXExclusive - 1, y: obRect.maxYExclusive - 1),
+            layer: .cropOrEntity
+        )
         landmarkLayer.addChild(orderBoard)
 
+        // 5. Living Chibi Villagers & Cozy Pets strolling along the sunlit paths!
+        let characters: [(String, GridCoord, CGFloat, CGPoint)] = [
+            ("char_girl", GridCoord(x: 13, y: 13), 50, CGPoint(x: 42, y: -22)),
+            ("char_boy", GridCoord(x: 16, y: 12), 48, CGPoint(x: -36, y: -18)),
+            ("pet_corgi", GridCoord(x: 13, y: 15), 40, CGPoint(x: 24, y: 12)),
+            ("pet_kitten", GridCoord(x: 12, y: 17), 34, CGPoint(x: -16, y: 10))
+        ]
+        for (spriteName, coord, width, patrol) in characters {
+            let charNode = CozyArtworkFactory.makeChibiCharacterNode(
+                spriteName: spriteName,
+                targetWidth: width,
+                patrolOffset: patrol
+            )
+            charNode.position = projection.gridToWorld(coord)
+            charNode.zPosition = projection.zPosition(for: coord, layer: .cropOrEntity, subOffset: 1.5)
+            landmarkLayer.addChild(charNode)
+        }
+
+        // 6. Lush Framing Trees, Wishing Well & Wooden Fence Corners around the village perimeter
+        let decorativeProps: [(String, GridCoord, CGFloat)] = [
+            ("prop_oak_tree", GridCoord(x: 9, y: 9), 146),
+            ("prop_apple_tree", GridCoord(x: 14, y: 9), 138),
+            ("prop_oak_tree", GridCoord(x: 19, y: 9), 142),
+            ("prop_apple_tree", GridCoord(x: 9, y: 15), 136),
+            ("prop_oak_tree", GridCoord(x: 9, y: 21), 148),
+            ("prop_apple_tree", GridCoord(x: 22, y: 14), 140),
+            ("prop_oak_tree", GridCoord(x: 22, y: 19), 144),
+            ("prop_apple_tree", GridCoord(x: 16, y: 22), 136),
+            ("prop_wishing_well", GridCoord(x: 9, y: 12), 96),
+            ("prop_fence_flowers", GridCoord(x: 12, y: 9), 118),
+            ("prop_fence_flowers", GridCoord(x: 9, y: 17), 118)
+        ]
+        for (propName, coord, width) in decorativeProps {
+            // Skip placing framing trees inside zones the player has already unlocked for building
+            if !catalog.world.startingUnlockedRect.contains(coord) &&
+                WorldLayoutQueries.isTileUnlocked(coord, state: state, catalog: catalog) {
+                continue
+            }
+            let prop = CozyArtworkFactory.makePropSprite(named: propName, targetWidth: width)
+            prop.position = projection.gridToWorld(coord)
+            prop.zPosition = projection.zPosition(for: coord, layer: .cropOrEntity, subOffset: 0.4)
+            landmarkLayer.addChild(prop)
+        }
+
+        // 7. Soft Locked Zone Overlays + Wooden Signposts
         for zone in catalog.world.landZones where !state.world.unlockedZoneIds.contains(zone.id) {
             let center = GridCoord(x: zone.rect.x + zone.rect.width / 2, y: zone.rect.y + zone.rect.height / 2)
+            let tree = CozyArtworkFactory.makePropSprite(named: "prop_oak_tree", targetWidth: 132)
+            tree.position = projection.gridToWorld(GridCoord(x: center.x - 1, y: center.y - 1))
+            tree.zPosition = projection.zPosition(for: center, layer: .cropOrEntity, subOffset: 0.2)
+            landmarkLayer.addChild(tree)
+
             let sign = CozyArtworkFactory.makeLockedZoneSign(zone: zone, language: state.player.language)
             sign.position = projection.gridToWorld(center)
-            sign.zPosition = projection.zPosition(for: center, layer: .cropOrEntity, subOffset: 1.0)
+            sign.zPosition = projection.zPosition(for: center, layer: .cropOrEntity, subOffset: 2.0)
             landmarkLayer.addChild(sign)
         }
     }
@@ -447,9 +521,9 @@ public final class FarmScene: SKScene {
                 let candidate = GridRect(origin: coord, size: footprint)
                 if case .success = WorldLayoutQueries.validatePlacement(rect: candidate, in: state, catalog: catalog) {
                     let marker = SKShapeNode(path: diamondPath)
-                    marker.fillColor = SKColor(happyFarmHex: "#FFF8E7", alpha: 0.28)
-                    marker.strokeColor = SKColor(happyFarmHex: "#F6AE2D", alpha: 0.92)
-                    marker.lineWidth = 1.8
+                    marker.fillColor = SKColor(happyFarmHex: "#FFF8E7", alpha: 0.34)
+                    marker.strokeColor = SKColor(happyFarmHex: "#F6AE2D", alpha: 0.95)
+                    marker.lineWidth = 2.0
                     marker.position = projection.gridToWorld(coord)
                     marker.zPosition = projection.zPosition(for: coord, layer: .groundOverlay)
                     placementHighlightLayer.addChild(marker)

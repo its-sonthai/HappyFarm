@@ -73,6 +73,16 @@ public struct MainFarmView: View {
         }
     }
 
+    private var readyProductionCount: Int {
+        state.world.buildings.values.reduce(into: 0) { $0 + $1.completedOutputs.count }
+    }
+
+    private var readyAnimalCount: Int {
+        state.world.pens.values.reduce(into: 0) { total, pen in
+            total + pen.animals.filter { $0.status == .readyToCollect }.count
+        }
+    }
+
     private var xpFraction: Double {
         guard let lv = catalog.level(state.player.level), lv.xpRequiredForNext > 0 else { return 1.0 }
         return min(1.0, Double(state.player.xp) / Double(lv.xpRequiredForNext))
@@ -80,7 +90,12 @@ public struct MainFarmView: View {
 
     private var buildingSheetBinding: Binding<Bool> {
         Binding(
-            get: { selectedBuildingId != nil && state.world.buildings[selectedBuildingId!] != nil },
+            get: {
+                if let id = selectedBuildingId {
+                    return state.world.buildings[id] != nil
+                }
+                return false
+            },
             set: { isPresented in
                 if !isPresented { onDismissSelection() }
             }
@@ -104,6 +119,59 @@ public struct MainFarmView: View {
                 }
 
                 Spacer()
+
+                // Floating Right-Edge Quick Controls (matches Ref Image 1 right-edge glossy icons!)
+                HStack {
+                    Spacer()
+                    VStack(spacing: 10) {
+                        if state.world.availablePlotsToPlace > 0 {
+                            GlossyHeroButton(
+                                title: language == .vi ? "+Đất" : "+Plot",
+                                artName: "plot_soil_dry",
+                                palette: .leafGreen,
+                                size: 54,
+                                badgeCount: state.world.availablePlotsToPlace
+                            ) {
+                                onSelectTool(.placeNewPlot)
+                            }
+                        }
+
+                        GlossyHeroButton(
+                            title: language == .vi ? "Kho" : "Barn",
+                            artName: "ui_barn",
+                            palette: .honeyAmber,
+                            size: 54
+                        ) {
+                            showStorage = true
+                        }
+
+                        Button {
+                            CozyHaptics.lightTap()
+                            onRecenterCamera()
+                        } label: {
+                            ZStack {
+                                Circle()
+                                    .fill(Color(hex: "#B98B56"))
+                                    .offset(y: 2.5)
+                                Circle()
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [Color(hex: "#FFF8E7"), Color(hex: "#F2DFB4")],
+                                            startPoint: .top,
+                                            endPoint: .bottom
+                                        )
+                                    )
+                                    .overlay(Circle().stroke(Color(hex: "#5A3825"), lineWidth: 2))
+                                Image(systemName: "scope")
+                                    .font(.system(size: 16, weight: .bold))
+                                    .foregroundStyle(Color(hex: "#5A3825"))
+                            }
+                            .frame(width: 42, height: 42)
+                        }
+                        .buttonStyle(CozyPressButtonStyle())
+                    }
+                    .padding(.trailing, 12)
+                }
 
                 if let selectedPlotId, let plot = state.world.plots[selectedPlotId] {
                     PlotInspectorCard(
@@ -154,9 +222,10 @@ public struct MainFarmView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
 
-                bottomDock
+                cozyBottomHUD
             }
-            .padding(.vertical, 8)
+            .padding(.top, 6)
+            .padding(.bottom, 4)
             .animation(.spring(response: 0.3, dampingFraction: 0.8), value: selectedPlotId)
             .animation(.spring(response: 0.3, dampingFraction: 0.8), value: selectedPenId)
             .animation(.easeInOut(duration: 0.22), value: toastMessage)
@@ -247,32 +316,206 @@ public struct MainFarmView: View {
         }
     }
 
+    // MARK: - Top Cozy Golden-Hour HUD
+
+    private var topHUD: some View {
+        HStack(spacing: 8) {
+            // Level Emblem + Cozy Wooden XP Bar
+            HStack(spacing: 8) {
+                ZStack {
+                    Circle()
+                        .fill(Color(hex: "#C47514"))
+                        .offset(y: 2)
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: [Color(hex: "#FFE57F"), Color(hex: "#F5A623")],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .overlay(Circle().stroke(Color(hex: "#5A3825"), lineWidth: 2))
+                    Text("\(state.player.level)")
+                        .font(.system(size: 14, weight: .black, design: .rounded))
+                        .foregroundStyle(Color(hex: "#5A3825"))
+                }
+                .frame(width: 34, height: 34)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(state.player.farmName)
+                        .font(.system(size: 11, weight: .heavy, design: .rounded))
+                        .foregroundStyle(Color(hex: "#5A3825"))
+                        .lineLimit(1)
+
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule()
+                                .fill(Color(hex: "#DFC89E"))
+                            Capsule()
+                                .fill(
+                                    LinearGradient(
+                                        colors: [Color(hex: "#8CE063"), Color(hex: "#52AA3B")],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
+                                .frame(width: max(8, geo.size.width * xpFraction))
+                        }
+                    }
+                    .frame(width: 68, height: 8)
+                }
+            }
+            .padding(.leading, 6)
+            .padding(.trailing, 12)
+            .padding(.vertical, 5)
+            .background(
+                ZStack {
+                    Capsule()
+                        .fill(Color(hex: "#B98B56"))
+                        .offset(y: 2.5)
+                    Capsule()
+                        .fill(
+                            LinearGradient(
+                                colors: [Color(hex: "#FFF9E8"), Color(hex: "#F5E4BE")],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .overlay(Capsule().stroke(Color(hex: "#6B4326").opacity(0.75), lineWidth: 1.8))
+                }
+            )
+
+            Spacer()
+
+            CozyResourcePill(artName: "ui_coin", value: "\(state.player.coins)")
+            CozyResourcePill(artName: "ui_gem", value: "\(state.player.gems)")
+
+            Button {
+                CozyHaptics.lightTap()
+                onDispatch(.setLanguage(language == .vi ? .en : .vi))
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(Color(hex: "#C47514"))
+                        .offset(y: 2)
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: [Color(hex: "#FFE074"), Color(hex: "#F2A127")],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .overlay(Circle().stroke(Color(hex: "#5A3825"), lineWidth: 1.8))
+                    Text(language == .vi ? "VI" : "EN")
+                        .font(.system(size: 11, weight: .black, design: .rounded))
+                        .foregroundStyle(Color(hex: "#5A3825"))
+                }
+                .frame(width: 34, height: 34)
+            }
+            .buttonStyle(CozyPressButtonStyle())
+        }
+        .padding(.horizontal, 12)
+    }
+
+    // MARK: - Reference Image 1 Inspired Bottom Cozy Game Bar
+
+    private var cozyBottomHUD: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            // Left Hero Sky-Blue Button -> Seed Shop
+            GlossyHeroButton(
+                title: language == .vi ? "Hạt" : "Seeds",
+                artName: "ui_seed_pouch",
+                palette: .skyBlue,
+                size: 64
+            ) {
+                showSeedShop = true
+            }
+
+            // Center Scrollable Wooden Pedestals for Tools & Quick Plant Seeds
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .bottom, spacing: 8) {
+                    WoodenPedestalItem(
+                        artName: "ui_water_can",
+                        countText: language == .vi ? "Tưới" : "Water",
+                        isSelected: activeTool == .water,
+                        badgeCount: plotsNeedingWater
+                    ) {
+                        onSelectTool(activeTool == .water ? .inspect : .water)
+                    }
+
+                    WoodenPedestalItem(
+                        artName: "ui_harvest_basket",
+                        countText: language == .vi ? "Thu" : "Harvest",
+                        isSelected: activeTool == .harvest,
+                        badgeCount: plotsReadyToHarvest
+                    ) {
+                        onSelectTool(activeTool == .harvest ? .inspect : .harvest)
+                    }
+
+                    ForEach(catalog.crops.filter { state.player.level >= $0.unlockLevel }) { crop in
+                        let qty = state.storage.quantity(of: crop.seedItemId)
+                        let isSelected = activeTool == .plant(cropId: crop.id)
+                        WoodenPedestalItem(
+                            artName: FarmArtCatalog.cropSpriteName(cropId: crop.id),
+                            countText: "×\(qty)",
+                            isSelected: isSelected,
+                            isDimmed: qty == 0
+                        ) {
+                            if qty > 0 {
+                                onSelectTool(isSelected ? .inspect : .plant(cropId: crop.id))
+                            } else {
+                                showSeedShop = true
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 4)
+                .padding(.top, 8)
+            }
+
+            // Right Twin Honey-Gold Hero Buttons -> Animals & Factories
+            GlossyHeroButton(
+                title: language == .vi ? "Thú" : "Animals",
+                artName: "ui_chick",
+                palette: .honeyAmber,
+                size: 62,
+                badgeCount: readyAnimalCount
+            ) {
+                showAnimalShop = true
+            }
+
+            GlossyHeroButton(
+                title: language == .vi ? "Xưởng" : "Craft",
+                artName: "ui_craft",
+                palette: .honeyAmber,
+                size: 62,
+                badgeCount: readyProductionCount
+            ) {
+                showFactoryDirectory = true
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.bottom, 6)
+    }
+
     private var placementBanner: some View {
         HStack(spacing: 10) {
             Image(systemName: "hammer.fill")
                 .foregroundStyle(CozyTheme.honeyAmber)
             Text(placementHintText)
-                .font(.caption.bold())
+                .font(.system(size: 12, weight: .bold, design: .rounded))
                 .foregroundStyle(CozyTheme.espressoOutline)
-            Button {
-                CozyHaptics.lightTap()
+            CozyGlossyActionButton(title: language == .vi ? "Hủy" : "Cancel", palette: .softCoral) {
                 onSelectTool(.inspect)
-            } label: {
-                Text(language == .vi ? "Hủy" : "Cancel")
-                    .font(.caption.bold())
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(CozyTheme.softCoral)
-                    .foregroundStyle(.white)
-                    .clipShape(Capsule())
             }
-            .buttonStyle(CozyPressButtonStyle())
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .background(CozyTheme.vanillaCream.opacity(0.97))
         .clipShape(Capsule())
-        .overlay(Capsule().stroke(CozyTheme.honeyAmber, lineWidth: 2))
+        .overlay(Capsule().stroke(CozyTheme.honeyAmber, lineWidth: 2.2))
+        .shadow(color: CozyTheme.espressoOutline.opacity(0.2), radius: 6, y: 3)
     }
 
     private var placementHintText: String {
@@ -288,286 +531,5 @@ public struct MainFarmView: View {
         default:
             return ""
         }
-    }
-
-    private var topHUD: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 8) {
-                ZStack {
-                    Circle()
-                        .fill(CozyTheme.honeyAmber)
-                        .frame(width: 32, height: 32)
-                        .overlay(Circle().stroke(CozyTheme.espressoOutline, lineWidth: 2))
-                    Text("\(state.player.level)")
-                        .font(.caption.bold())
-                        .foregroundStyle(CozyTheme.espressoOutline)
-                }
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(state.player.farmName)
-                        .font(.caption2.bold())
-                        .foregroundStyle(CozyTheme.espressoOutline)
-                        .lineLimit(1)
-                    ProgressView(value: xpFraction)
-                        .tint(CozyTheme.leafGreen)
-                        .frame(width: 64)
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(CozyTheme.vanillaCream.opacity(0.95))
-            .clipShape(Capsule())
-            .overlay(Capsule().stroke(CozyTheme.espressoOutline.opacity(0.25), lineWidth: 1.5))
-
-            Spacer()
-
-            currencyPill(icon: "dollarsign.circle.fill", value: "\(state.player.coins)", tint: CozyTheme.honeyAmber)
-            currencyPill(icon: "diamond.fill", value: "\(state.player.gems)", tint: CozyTheme.gemViolet)
-
-            Button {
-                CozyHaptics.lightTap()
-                onDispatch(.setLanguage(language == .vi ? .en : .vi))
-            } label: {
-                Text(language == .vi ? "VI" : "EN")
-                    .font(.caption.bold())
-                    .frame(width: 36, height: 36)
-                    .background(CozyTheme.vanillaCream.opacity(0.95))
-                    .foregroundStyle(CozyTheme.espressoOutline)
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(CozyTheme.espressoOutline.opacity(0.25), lineWidth: 1.5))
-            }
-            .buttonStyle(CozyPressButtonStyle())
-        }
-        .padding(.horizontal, 12)
-    }
-
-    private var bottomDock: some View {
-        VStack(spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    toolChip(
-                        title: language == .vi ? "Chọn" : "Hand",
-                        systemImage: "hand.tap.fill",
-                        tint: CozyTheme.espressoOutline,
-                        badge: 0,
-                        isSelected: activeTool == .inspect
-                    ) {
-                        onSelectTool(.inspect)
-                    }
-
-                    toolChip(
-                        title: language == .vi ? "Tưới" : "Water",
-                        systemImage: "drop.fill",
-                        tint: CozyTheme.skyBlue,
-                        badge: plotsNeedingWater,
-                        isSelected: activeTool == .water
-                    ) {
-                        onSelectTool(.water)
-                    }
-
-                    toolChip(
-                        title: language == .vi ? "Thu" : "Harvest",
-                        systemImage: "scissors",
-                        tint: CozyTheme.honeyAmber,
-                        badge: plotsReadyToHarvest,
-                        isSelected: activeTool == .harvest
-                    ) {
-                        onSelectTool(.harvest)
-                    }
-
-                    if state.world.availablePlotsToPlace > 0 {
-                        toolChip(
-                            title: language == .vi ? "Đặt đất" : "New Plot",
-                            systemImage: "plus.square.dashed",
-                            tint: CozyTheme.leafGreen,
-                            badge: state.world.availablePlotsToPlace,
-                            isSelected: activeTool == .placeNewPlot
-                        ) {
-                            onSelectTool(.placeNewPlot)
-                        }
-                    }
-
-                    Divider().frame(height: 24)
-
-                    ForEach(catalog.crops.filter { state.player.level >= $0.unlockLevel }) { crop in
-                        let qty = state.storage.quantity(of: crop.seedItemId)
-                        let isSelected = activeTool == .plant(cropId: crop.id)
-                        Button {
-                            CozyHaptics.lightTap()
-                            if qty > 0 {
-                                onSelectTool(.plant(cropId: crop.id))
-                            } else {
-                                showSeedShop = true
-                            }
-                        } label: {
-                            HStack(spacing: 6) {
-                                Circle()
-                                    .fill(Color(hex: crop.accentColorHex))
-                                    .frame(width: 14, height: 14)
-                                    .overlay(Circle().stroke(CozyTheme.espressoOutline, lineWidth: 1.2))
-                                Text(crop.name.text(for: language))
-                                    .font(.caption.bold())
-                                    .foregroundStyle(CozyTheme.espressoOutline)
-                                Text("×\(qty)")
-                                    .font(.caption2.bold())
-                                    .foregroundStyle(qty > 0 ? CozyTheme.leafGreen : CozyTheme.softCoral)
-                            }
-                            .padding(.horizontal, 12)
-                            .frame(minHeight: CozyTheme.minTouchTarget)
-                            .background(isSelected ? CozyTheme.honeyAmber : CozyTheme.vanillaCream.opacity(0.95))
-                            .clipShape(Capsule())
-                            .overlay(
-                                Capsule().stroke(
-                                    isSelected ? CozyTheme.espressoOutline : CozyTheme.espressoOutline.opacity(0.25),
-                                    lineWidth: isSelected ? 2.2 : 1.5
-                                )
-                            )
-                        }
-                        .buttonStyle(CozyPressButtonStyle())
-                    }
-                }
-                .padding(.horizontal, 12)
-            }
-
-            HStack(spacing: 8) {
-                compactDockButton(
-                    title: language == .vi ? "Hạt" : "Seeds",
-                    systemImage: "leaf.fill",
-                    tint: CozyTheme.leafGreen
-                ) {
-                    showSeedShop = true
-                }
-
-                compactDockButton(
-                    title: language == .vi ? "Thú" : "Animals",
-                    systemImage: "pawprint.fill",
-                    tint: CozyTheme.softCoral
-                ) {
-                    showAnimalShop = true
-                }
-
-                compactDockButton(
-                    title: language == .vi ? "Nhà máy" : "Craft",
-                    systemImage: "building.2.fill",
-                    tint: CozyTheme.honeyAmber
-                ) {
-                    showFactoryDirectory = true
-                }
-
-                compactDockButton(
-                    title: language == .vi ? "Kho" : "Storage",
-                    systemImage: "shippingbox.fill",
-                    tint: CozyTheme.skyBlue
-                ) {
-                    showStorage = true
-                }
-
-                Button {
-                    CozyHaptics.lightTap()
-                    onRecenterCamera()
-                } label: {
-                    Image(systemName: "scope")
-                        .font(.headline)
-                        .frame(width: 46, height: 50)
-                        .background(CozyTheme.vanillaCream.opacity(0.95))
-                        .foregroundStyle(CozyTheme.espressoOutline)
-                        .clipShape(RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusButton))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusButton)
-                                .stroke(CozyTheme.espressoOutline.opacity(0.25), lineWidth: 1.5)
-                        )
-                }
-                .buttonStyle(CozyPressButtonStyle())
-            }
-            .padding(.horizontal, 12)
-        }
-    }
-
-    private func currencyPill(icon: String, value: String, tint: Color) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: icon)
-                .foregroundStyle(tint)
-            Text(value)
-                .font(.caption.bold().monospacedDigit())
-                .foregroundStyle(CozyTheme.espressoOutline)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(CozyTheme.vanillaCream.opacity(0.95))
-        .clipShape(Capsule())
-        .overlay(Capsule().stroke(CozyTheme.espressoOutline.opacity(0.25), lineWidth: 1.5))
-    }
-
-    private func toolChip(
-        title: String,
-        systemImage: String,
-        tint: Color,
-        badge: Int,
-        isSelected: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button {
-            CozyHaptics.lightTap()
-            action()
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: systemImage)
-                    .foregroundStyle(isSelected ? CozyTheme.espressoOutline : tint)
-                Text(title)
-                    .font(.caption.bold())
-                    .foregroundStyle(CozyTheme.espressoOutline)
-                if badge > 0 {
-                    Text("\(badge)")
-                        .font(.caption2.bold())
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(CozyTheme.softCoral)
-                        .foregroundStyle(.white)
-                        .clipShape(Capsule())
-                }
-            }
-            .padding(.horizontal, 12)
-            .frame(minHeight: CozyTheme.minTouchTarget)
-            .background(isSelected ? CozyTheme.honeyAmber : CozyTheme.vanillaCream.opacity(0.95))
-            .clipShape(Capsule())
-            .overlay(
-                Capsule().stroke(
-                    isSelected ? CozyTheme.espressoOutline : CozyTheme.espressoOutline.opacity(0.25),
-                    lineWidth: isSelected ? 2.2 : 1.5
-                )
-            )
-        }
-        .buttonStyle(CozyPressButtonStyle())
-    }
-
-    private func compactDockButton(
-        title: String,
-        systemImage: String,
-        tint: Color,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button {
-            CozyHaptics.lightTap()
-            action()
-        } label: {
-            VStack(spacing: 3) {
-                Image(systemName: systemImage)
-                    .font(.subheadline)
-                    .foregroundStyle(tint)
-                Text(title)
-                    .font(.caption2.bold())
-                    .foregroundStyle(CozyTheme.espressoOutline)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .background(CozyTheme.vanillaCream.opacity(0.96))
-            .clipShape(RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusButton))
-            .overlay(
-                RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusButton)
-                    .stroke(CozyTheme.espressoOutline.opacity(0.25), lineWidth: 1.8)
-            )
-            .shadow(color: CozyTheme.espressoOutline.opacity(0.14), radius: 4, y: 2)
-        }
-        .buttonStyle(CozyPressButtonStyle())
     }
 }
