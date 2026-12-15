@@ -13,6 +13,15 @@ import AppKit
 @MainActor
 public enum FarmArtCatalog {
     private static var textureCache: [String: SKTexture] = [:]
+    private static var swiftUIImageCache: [String: Image] = [:]
+
+    public static var cachedTextureCount: Int { textureCache.count }
+    public static var cachedSwiftUIImageCount: Int { swiftUIImageCache.count }
+
+    public static func clearCaches() {
+        textureCache.removeAll()
+        swiftUIImageCache.removeAll()
+    }
 
     public static func resourceURL(named name: String) -> URL? {
         if let url = Bundle.module.url(forResource: name, withExtension: "png", subdirectory: "Sprites") {
@@ -43,16 +52,22 @@ public enum FarmArtCatalog {
     }
 
     public static func swiftUIImage(named name: String) -> Image? {
+        if let cached = swiftUIImageCache[name] {
+            return cached
+        }
         guard let url = resourceURL(named: name) else { return nil }
         #if canImport(UIKit)
-        guard let image = UIImage(contentsOfFile: url.path) else { return nil }
-        return Image(uiImage: image)
+        guard let uiImage = UIImage(contentsOfFile: url.path) else { return nil }
+        let image = Image(uiImage: uiImage)
         #elseif canImport(AppKit)
-        guard let image = NSImage(contentsOfFile: url.path) else { return nil }
-        return Image(nsImage: image)
+        guard let nsImage = NSImage(contentsOfFile: url.path) else { return nil }
+        let image = Image(nsImage: nsImage)
         #else
         return nil
         #endif
+
+        swiftUIImageCache[name] = image
+        return image
     }
 
     public static func cropSpriteName(cropId: String) -> String {

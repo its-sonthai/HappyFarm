@@ -139,5 +139,25 @@ final class FarmPersistenceTests: XCTestCase {
         let recoveredFromChecksumCorruption = try XCTUnwrap(try repo.load())
         XCTAssertEqual(recoveredFromChecksumCorruption.player.coins, 500)
     }
+
+    func testSwiftDataRapid50SaveStressPreservesLatestAndBackupSlots() throws {
+        let catalog = try GameCatalog.loadBundled()
+        let baseDate = Date(timeIntervalSince1970: 1_760_000_000)
+        let repo = try SwiftDataFarmRepository(inMemory: true)
+        var state = InitialFarmStateFactory.makeInitialState(catalog: catalog, now: baseDate, language: .vi)
+
+        for i in 1...50 {
+            state.player.coins = i * 100
+            try repo.save(state, at: baseDate.addingTimeInterval(Double(i)))
+        }
+
+        let latest = try XCTUnwrap(try repo.load())
+        XCTAssertEqual(latest.player.coins, 5000)
+
+        // Corrupting save #50 must immediately fall back to save #49 (4900 Coins)
+        try repo.corruptPrimaryPayloadForTesting()
+        let fallback = try XCTUnwrap(try repo.load())
+        XCTAssertEqual(fallback.player.coins, 4900)
+    }
     #endif
 }

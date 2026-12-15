@@ -15,6 +15,7 @@ public final class ProductionBuildingNode: SKNode {
 
     private var progressFill: SKShapeNode?
     private var lastSignature: String = ""
+    private var lastProgressBarWidth: CGFloat = -1
 
     public init(
         instanceId: UUID,
@@ -62,12 +63,15 @@ public final class ProductionBuildingNode: SKNode {
             let clamped = CGFloat(min(1.0, max(0.0, snapshot.progress)))
             let maxWidth: CGFloat = 62.0
             let barWidth = max(6.0, maxWidth * clamped)
-            fill.path = CGPath(
-                roundedRect: CGRect(x: -maxWidth * 0.5, y: -3, width: barWidth, height: 6),
-                cornerWidth: 3,
-                cornerHeight: 3,
-                transform: nil
-            )
+            if abs(barWidth - lastProgressBarWidth) >= 0.5 {
+                lastProgressBarWidth = barWidth
+                fill.path = CGPath(
+                    roundedRect: CGRect(x: -maxWidth * 0.5, y: -3, width: barWidth, height: 6),
+                    cornerWidth: 3,
+                    cornerHeight: 3,
+                    transform: nil
+                )
+            }
         }
     }
 
@@ -96,6 +100,7 @@ public final class ProductionBuildingNode: SKNode {
     private func rebuildOverlay(isWorking: Bool, readyCount: Int) {
         overlayGroup.removeAllChildren()
         progressFill = nil
+        lastProgressBarWidth = -1
 
         if isWorking {
             let barContainer = SKNode()

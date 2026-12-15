@@ -14,6 +14,7 @@ public final class PlotNode: SKNode {
 
     private var progressFillNode: SKShapeNode?
     private var lastRenderedStageKey: String = ""
+    private var lastProgressBarWidth: CGFloat = -1
 
     public init(plotId: UUID, projection: IsometricProjection) {
         self.plotId = plotId
@@ -50,12 +51,15 @@ public final class PlotNode: SKNode {
             let clamped = CGFloat(min(1.0, max(0.0, snapshot.progress)))
             let maxWidth: CGFloat = 46.0
             let barWidth = max(6.0, maxWidth * clamped)
-            fill.path = CGPath(
-                roundedRect: CGRect(x: -maxWidth * 0.5, y: -3, width: barWidth, height: 6),
-                cornerWidth: 3,
-                cornerHeight: 3,
-                transform: nil
-            )
+            if abs(barWidth - lastProgressBarWidth) >= 0.5 {
+                lastProgressBarWidth = barWidth
+                fill.path = CGPath(
+                    roundedRect: CGRect(x: -maxWidth * 0.5, y: -3, width: barWidth, height: 6),
+                    cornerWidth: 3,
+                    cornerHeight: 3,
+                    transform: nil
+                )
+            }
         }
     }
 
@@ -77,6 +81,7 @@ public final class PlotNode: SKNode {
         cropGroup.removeAllChildren()
         overlayGroup.removeAllChildren()
         progressFillNode = nil
+        lastProgressBarWidth = -1
 
         let soilWidth: CGFloat = projection.tileWidth * 1.08
         let phaseOffset = Double(abs(plotId.hashValue) % 10) * 0.14

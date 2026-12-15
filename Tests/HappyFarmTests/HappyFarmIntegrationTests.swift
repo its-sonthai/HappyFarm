@@ -350,4 +350,42 @@ final class HappyFarmIntegrationTests: XCTestCase {
         XCTAssertEqual(reloaded.player.gems, store.state.player.gems)
         XCTAssertTrue(reloaded.monetization.ownedNonConsumableProductIds.contains(FarmProductID.starterPack.rawValue))
     }
+
+    @MainActor
+    func testPhase9ZeroRetainCycleOnGameStoreAndSceneDeallocation() throws {
+        let catalog = try GameCatalog.loadBundled()
+        let repo = InMemoryFarmRepository()
+        let clock = MutableTestClock(initialDate: Date(timeIntervalSince1970: 1_760_000_000))
+        let suiteName = "happyfarm.test.phase9.leak.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        weak var weakStore: GameStore?
+        weak var weakScene: FarmScene?
+        weak var weakStoreManager: StoreKitManager?
+
+        do {
+            let storeManager = StoreKitManager(backend: MockStoreKitBackend())
+            let store = GameStore(
+                catalog: catalog,
+                repository: repo,
+                clock: clock,
+                preferences: FarmPreferences(defaults: defaults),
+                storeManager: storeManager
+            )
+            weakStore = store
+            weakScene = store.scene
+            weakStoreManager = storeManager
+
+            store.tickNow()
+            store.handleSceneInteraction(.tappedLandmark(.farmhouse))
+            XCTAssertNotNil(weakStore)
+            XCTAssertNotNil(weakScene)
+            XCTAssertNotNil(weakStoreManager)
+        }
+
+        XCTAssertNil(weakStore, "GameStore must deallocate without retain cycles")
+        XCTAssertNil(weakScene, "FarmScene must deallocate without retain cycles")
+        XCTAssertNil(weakStoreManager, "StoreKitManager must deallocate without retain cycles")
+    }
 }

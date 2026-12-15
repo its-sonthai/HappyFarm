@@ -82,4 +82,27 @@ final class IsometricProjectionTests: XCTestCase {
             }
         }
     }
+
+    @MainActor
+    func testArtCatalogCachesTexturesAndSwiftUIImagesAndClearsCleanly() {
+        FarmArtCatalog.clearCaches()
+        XCTAssertEqual(FarmArtCatalog.cachedTextureCount, 0)
+        XCTAssertEqual(FarmArtCatalog.cachedSwiftUIImageCount, 0)
+
+        let t1 = FarmArtCatalog.texture(named: "ui_coin")
+        let t2 = FarmArtCatalog.texture(named: "ui_coin")
+        XCTAssertNotNil(t1)
+        XCTAssertTrue(t1 === t2)
+        XCTAssertEqual(FarmArtCatalog.cachedTextureCount, 1)
+
+        let img1 = FarmArtCatalog.swiftUIImage(named: "ui_gem")
+        let img2 = FarmArtCatalog.swiftUIImage(named: "ui_gem")
+        XCTAssertNotNil(img1)
+        XCTAssertNotNil(img2)
+        XCTAssertEqual(FarmArtCatalog.cachedSwiftUIImageCount, 1)
+
+        FarmArtCatalog.clearCaches()
+        XCTAssertEqual(FarmArtCatalog.cachedTextureCount, 0)
+        XCTAssertEqual(FarmArtCatalog.cachedSwiftUIImageCount, 0)
+    }
 }

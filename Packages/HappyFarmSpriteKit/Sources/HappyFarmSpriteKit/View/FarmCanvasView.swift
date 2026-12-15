@@ -20,6 +20,7 @@ public struct FarmCanvasView: UIViewRepresentable {
     public func makeUIView(context: Context) -> SKView {
         let skView = SKView()
         skView.ignoresSiblingOrder = true
+        skView.shouldCullNonVisibleNodes = true
         skView.preferredFramesPerSecond = 60
         skView.allowsTransparency = false
         skView.isMultipleTouchEnabled = true
@@ -42,7 +43,9 @@ public struct FarmCanvasView: UIViewRepresentable {
     }
 
     public func updateUIView(_ uiView: SKView, context: Context) {
-        scene.activeTool = activeTool
+        if scene.activeTool != activeTool {
+            scene.activeTool = activeTool
+        }
         context.coordinator.scene = scene
     }
 

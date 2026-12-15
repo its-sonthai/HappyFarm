@@ -8,6 +8,7 @@ public final class FarmScene: SKScene {
     public var onInteraction: (@MainActor (SceneInteractionEvent) -> Void)?
     public var activeTool: FarmInteractionTool = .inspect {
         didSet {
+            guard activeTool != oldValue else { return }
             updatePlacementOverlayVisibility()
         }
     }
@@ -33,6 +34,7 @@ public final class FarmScene: SKScene {
 
     private var lastUnlockedZonesSignature: Set<String> = []
     private var lastLanguage: AppLanguage = .vi
+    private var lastPlacementSignature: String = ""
     private var hasBuiltTerrain = false
     private var hasCenteredCamera = false
     private var sweptPlotIds: Set<UUID> = []
@@ -92,7 +94,11 @@ public final class FarmScene: SKScene {
         syncDecorations(state: state, catalog: catalog)
 
         if activeTool.isPlacementTool {
-            rebuildPlacementHighlights()
+            let signature = placementSignature(for: state)
+            if signature != lastPlacementSignature {
+                lastPlacementSignature = signature
+                rebuildPlacementHighlights()
+            }
         }
 
         if !hasCenteredCamera {
@@ -592,10 +598,23 @@ public final class FarmScene: SKScene {
 
     private func updatePlacementOverlayVisibility() {
         if activeTool.isPlacementTool {
-            rebuildPlacementHighlights()
+            if let state = currentState {
+                let signature = placementSignature(for: state)
+                if signature != lastPlacementSignature {
+                    lastPlacementSignature = signature
+                    rebuildPlacementHighlights()
+                }
+            } else {
+                rebuildPlacementHighlights()
+            }
         } else {
+            lastPlacementSignature = ""
             placementHighlightLayer.removeAllChildren()
         }
+    }
+
+    private func placementSignature(for state: FarmState) -> String {
+        "\(activeTool)_\(state.world.unlockedZoneIds.count)_\(state.world.plots.count)_\(state.world.pens.count)_\(state.world.buildings.count)_\(state.world.decorations.count)"
     }
 
     private func placementFootprint(catalog: GameCatalog) -> GridSize? {
@@ -626,11 +645,23 @@ public final class FarmScene: SKScene {
             }
         }
 
+        let occupiedRects = WorldLayoutQueries.occupiedRects(in: state, catalog: catalog)
         let diamondPath = CozyArtworkFactory.makeDiamondPath(projection: projection, scale: 0.82)
         for rect in unlockedRects {
             for coord in rect.allCoords {
                 let candidate = GridRect(origin: coord, size: footprint)
-                if case .success = WorldLayoutQueries.validatePlacement(rect: candidate, in: state, catalog: catalog) {
+                var valid = true
+                for tile in candidate.allCoords {
+                    if !WorldLayoutQueries.isTileInBounds(tile, catalog: catalog) ||
+                        !WorldLayoutQueries.isTileUnlocked(tile, state: state, catalog: catalog) {
+                        valid = false
+                        break
+                    }
+                }
+                if valid && occupiedRects.contains(where: { $0.intersects(candidate) }) {
+                    valid = false
+                }
+                if valid {
                     let marker = SKShapeNode(path: diamondPath)
                     marker.fillColor = SKColor(happyFarmHex: "#FFF8E7", alpha: 0.34)
                     marker.strokeColor = SKColor(happyFarmHex: "#F6AE2D", alpha: 0.95)

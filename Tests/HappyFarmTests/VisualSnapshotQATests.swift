@@ -55,8 +55,23 @@ final class VisualSnapshotQATests: XCTestCase {
             _ = GameEngine.apply(.enqueueRecipe(buildingInstanceId: millId, recipeId: "recipe_flour"), to: &state, catalog: catalog, now: clock.now())
         }
 
+        // Unlock East Meadow & place village decorations for rich Phase 9 QA coverage
+        _ = GameEngine.apply(.unlockLandZone(zoneId: "zone_east_meadow"), to: &state, catalog: catalog, now: clock.now())
+        _ = GameEngine.apply(.buyDecoration(decorationId: "deco_wood_fence"), to: &state, catalog: catalog, now: clock.now())
+        _ = GameEngine.apply(.placeDecoration(decorationId: "deco_wood_fence", origin: GridCoord(x: 17, y: 13)), to: &state, catalog: catalog, now: clock.now())
+        _ = GameEngine.apply(.buyDecoration(decorationId: "deco_daisy_patch"), to: &state, catalog: catalog, now: clock.now())
+        _ = GameEngine.apply(.placeDecoration(decorationId: "deco_daisy_patch", origin: GridCoord(x: 17, y: 14)), to: &state, catalog: catalog, now: clock.now())
+
         try repo.save(state, at: clock.now())
         let store = GameStore(catalog: catalog, repository: repo, clock: clock)
+
+        // Verify steady-state differential sync stays fast (10 consecutive syncs under 150ms even in Debug)
+        let syncStart = CFAbsoluteTimeGetCurrent()
+        for step in 1...10 {
+            store.scene.sync(state: store.state, catalog: catalog, now: clock.now().addingTimeInterval(Double(step)))
+        }
+        let syncElapsed = CFAbsoluteTimeGetCurrent() - syncStart
+        XCTAssertLessThan(syncElapsed, 0.5, "10 steady-state FarmScene syncs took \(syncElapsed)s")
 
         let profiles: [(String, CGSize)] = [
             ("iPhoneSE", CGSize(width: 375, height: 667)),

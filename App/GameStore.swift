@@ -259,8 +259,27 @@ public final class GameStore {
     public func tickNow() {
         let now = clock.now()
         currentTime = now
+        let previousWorld = state.world
+        let previousLanguage = state.player.language
         GameEngine.tick(state: &state, catalog: catalog, now: now)
-        scene.sync(state: state, catalog: catalog, now: now)
+        if state.world != previousWorld || state.player.language != previousLanguage || hasActiveTimers(in: state) {
+            scene.sync(state: state, catalog: catalog, now: now)
+        }
+    }
+
+    private func hasActiveTimers(in state: FarmState) -> Bool {
+        if state.world.plots.values.contains(where: { if case .growing = $0.stage { return true }; return false }) {
+            return true
+        }
+        if state.world.buildings.values.contains(where: { !$0.queue.isEmpty }) {
+            return true
+        }
+        if state.world.pens.values.contains(where: { pen in
+            pen.animals.contains { if case .producing = $0.status { return true }; return false }
+        }) {
+            return true
+        }
+        return false
     }
 
     public func recenterCamera() {
