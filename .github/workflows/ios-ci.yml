@@ -1,0 +1,116 @@
+name: iOS Build, Tests & IPA
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Build, Test & Package IPA (macOS / Xcode)
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Modular Swift Package Tests
+        run: |
+          swift test --package-path Packages/HappyFarmCore
+          swift test --package-path Packages/HappyFarmPersistence
+          swift test --package-path Packages/HappyFarmSpriteKit
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Select Xcode with Installed iOS SDK & Simulator
+        run: |
+          set -euo pipefail
+          CANDIDATES=("$(xcode-select -p)")
+          for app in $(ls -dr /Applications/Xcode*.app 2>/dev/null); do
+            CANDIDATES+=("$app/Contents/Developer")
+          done
+
+          SIM_ID=""
+          for dev_dir in "${CANDIDATES[@]}"; do
+            [ -d "$dev_dir" ] || continue
+            echo "Checking Xcode at: $dev_dir"
+            sudo xcode-select -s "$dev_dir"
+            DEST_OUT=$(xcodebuild -project HappyFarm.xcodeproj -scheme HappyFarm -showdestinations 2>&1 || true)
+            FOUND_ID=$(printf "%s" "$DEST_OUT" | python3 -c "
+          import re, sys
+          text = sys.stdin.read()
+          eligible = text.split('Ineligible destinations')[0]
+          matches = re.findall(r'\{[^}]*platform:iOS Simulator[^}]*id:([0-9A-Fa-f-]{36})[^}]*name:([^,}]+)', eligible)
+          iphones = [m for m in matches if 'iPhone' in m[1]]
+          pick = iphones[-1][0] if iphones else (matches[-1][0] if matches else '')
+          print(pick)
+          ")
+            if [ -n "$FOUND_ID" ]; then
+              SIM_ID="$FOUND_ID"
+              echo "Selected Xcode: $dev_dir"
+              xcodebuild -version
+              swift --version
+              echo "Selected Eligible iPhone Simulator UDID: $SIM_ID"
+              echo "SIM_ID=$SIM_ID" >> "$GITHUB_ENV"
+              break
+            fi
+          done
+
+          if [ -z "$SIM_ID" ]; then
+            echo "ERROR: No installed Xcode has an eligible iOS Simulator runtime."
+            xcodebuild -showsdks
+            exit 1
+          fi
+
+      - name: Build & Run Unit Tests (iOS Simulator)
+        run: |
+          set -o pipefail
+          if ! xcodebuild test \
+            -project HappyFarm.xcodeproj \
+            -scheme HappyFarm \
+            -destination "platform=iOS Simulator,id=$SIM_ID" 2>&1 | tee test.log; then
+            echo ""
+            echo "================ COMPILER / TEST ERRORS ================"
+            grep -n -E "(: error:|fatal error:|Test Case .* failed|Testing failed)" test.log | tail -n 100 || true
+            echo "========================================================"
+            exit 1
+          fi
+
+      - name: Build Unsigned iOS App & Package IPA (iPhone ARM64)
+        run: |
+          set -euo pipefail
+          if ! xcodebuild build \
+            -project HappyFarm.xcodeproj \
+            -scheme HappyFarm \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee ipa-build.log; then
+            echo ""
+            echo "================ IPA BUILD ERRORS ================"
+            grep -n -E "(: error:|fatal error:)" ipa-build.log | tail -n 100 || true
+            echo "=================================================="
+            exit 1
+          fi
+
+          rm -rf build/ipa build/HappyFarm-unsigned.ipa
+          mkdir -p build/ipa/Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/HappyFarm.app build/ipa/Payload/
+          (cd build/ipa && zip -r -q ../HappyFarm-unsigned.ipa Payload)
+          ls -lh build/HappyFarm-unsigned.ipa
+
+      - name: Upload HappyFarm IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HappyFarm-iOS-IPA
+          path: build/HappyFarm-unsigned.ipa
+          if-no-files-found: error
