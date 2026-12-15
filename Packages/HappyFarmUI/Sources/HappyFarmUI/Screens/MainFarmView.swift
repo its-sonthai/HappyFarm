@@ -12,6 +12,7 @@ public struct MainFarmView: View {
     public let selectedPenId: UUID?
     public let selectedBuildingId: UUID?
     public let storageOpenSignal: Int
+    public let marketOpenSignal: Int
     public let toastMessage: String?
     public let toastIsError: Bool
 
@@ -25,6 +26,10 @@ public struct MainFarmView: View {
     @State private var showAnimalShop = false
     @State private var showFactoryDirectory = false
     @State private var showStorage = false
+    @State private var showMarket = false
+    @State private var showQuests = false
+    @State private var showDailyRewards = false
+    @State private var showExpansion = false
 
     public init(
         state: FarmState,
@@ -36,6 +41,7 @@ public struct MainFarmView: View {
         selectedPenId: UUID?,
         selectedBuildingId: UUID?,
         storageOpenSignal: Int = 0,
+        marketOpenSignal: Int = 0,
         toastMessage: String?,
         toastIsError: Bool,
         onSelectTool: @escaping (FarmInteractionTool) -> Void,
@@ -53,6 +59,7 @@ public struct MainFarmView: View {
         self.selectedPenId = selectedPenId
         self.selectedBuildingId = selectedBuildingId
         self.storageOpenSignal = storageOpenSignal
+        self.marketOpenSignal = marketOpenSignal
         self.toastMessage = toastMessage
         self.toastIsError = toastIsError
         self.onSelectTool = onSelectTool
@@ -84,6 +91,38 @@ public struct MainFarmView: View {
         state.world.pens.values.reduce(into: 0) { total, pen in
             total + pen.animals.filter { $0.status == .readyToCollect }.count
         }
+    }
+
+    private var deliverableOrderCount: Int {
+        state.orders.orders.filter { order in
+            if let cd = order.cooldownUntil, cd > now { return false }
+            return !order.requirements.isEmpty && order.requirements.allSatisfy {
+                state.storage.quantity(of: $0.itemId) >= $0.quantity
+            }
+        }.count
+    }
+
+    private var claimableQuestCount: Int {
+        var total = 0
+        if let activeId = state.quests.activeMainQuestId,
+           let quest = catalog.mainQuest(id: activeId),
+           state.quests.activeMainQuestProgress >= quest.objective.targetCount {
+            total += 1
+        }
+        for mission in state.quests.dailyMissions where !mission.claimed {
+            if let template = catalog.dailyMissionTemplate(id: mission.templateId),
+               mission.progress >= template.objective.targetCount {
+                total += 1
+            }
+        }
+        if !state.quests.dailyBonusClaimed && !state.quests.dailyMissions.isEmpty && state.quests.dailyMissions.allSatisfy({ $0.claimed }) {
+            total += 1
+        }
+        return total
+    }
+
+    private var dailyRewardBadge: Int {
+        QuestEngine.canClaimDailyReward(state: state, now: now) ? 1 : 0
     }
 
     private var xpFraction: Double {
@@ -123,9 +162,33 @@ public struct MainFarmView: View {
 
                 Spacer()
 
-                // Floating Right-Edge Quick Controls (matches Ref Image 1 right-edge glossy icons!)
-                HStack {
+                // Left & Right Edge Cozy Quick-Access Buttons
+                HStack(alignment: .bottom) {
+                    VStack(spacing: 10) {
+                        GlossyHeroButton(
+                            title: language == .vi ? "Nhiệm vụ" : "Quests",
+                            artName: "fx_sparkle",
+                            palette: .honeyAmber,
+                            size: 54,
+                            badgeCount: claimableQuestCount
+                        ) {
+                            showQuests = true
+                        }
+
+                        GlossyHeroButton(
+                            title: language == .vi ? "Quà ngày" : "Daily",
+                            artName: "ui_gem",
+                            palette: .gemViolet,
+                            size: 54,
+                            badgeCount: dailyRewardBadge
+                        ) {
+                            showDailyRewards = true
+                        }
+                    }
+                    .padding(.leading, 12)
+
                     Spacer()
+
                     VStack(spacing: 10) {
                         if state.world.availablePlotsToPlace > 0 {
                             GlossyHeroButton(
@@ -137,6 +200,25 @@ public struct MainFarmView: View {
                             ) {
                                 onSelectTool(.placeNewPlot)
                             }
+                        }
+
+                        GlossyHeroButton(
+                            title: language == .vi ? "Chợ" : "Market",
+                            artName: "landmark_order_truck",
+                            palette: .leafGreen,
+                            size: 54,
+                            badgeCount: deliverableOrderCount
+                        ) {
+                            showMarket = true
+                        }
+
+                        GlossyHeroButton(
+                            title: language == .vi ? "Mở rộng" : "Village",
+                            artName: "prop_oak_tree",
+                            palette: .skyBlue,
+                            size: 54
+                        ) {
+                            showExpansion = true
                         }
 
                         GlossyHeroButton(
@@ -233,9 +315,10 @@ public struct MainFarmView: View {
             .animation(.easeInOut(duration: 0.22), value: activeTool)
         }
         .onChange(of: storageOpenSignal) { _, newValue in
-            if newValue > 0 {
-                showStorage = true
-            }
+            if newValue > 0 { showStorage = true }
+        }
+        .onChange(of: marketOpenSignal) { _, newValue in
+            if newValue > 0 { showMarket = true }
         }
         .sheet(isPresented: $showSeedShop) {
             SeedShopSheet(
@@ -289,7 +372,75 @@ public struct MainFarmView: View {
                 onSellItem: { itemId, qty in
                     onDispatch(.sellItemDirectly(itemId: itemId, quantity: qty))
                 },
+                onUpgradeStorage: { bucket in
+                    onDispatch(.upgradeStorage(bucket: bucket))
+                },
                 onClose: { showStorage = false }
+            )
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showMarket) {
+            MarketSheet(
+                state: state,
+                catalog: catalog,
+                now: now,
+                onDeliverOrder: { orderId in
+                    onDispatch(.deliverOrder(orderId: orderId))
+                },
+                onTrashOrder: { orderId in
+                    onDispatch(.trashOrder(orderId: orderId))
+                },
+                onSellDirectly: { itemId, qty in
+                    onDispatch(.sellItemDirectly(itemId: itemId, quantity: qty))
+                },
+                onClose: { showMarket = false }
+            )
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showQuests) {
+            QuestBoardSheet(
+                state: state,
+                catalog: catalog,
+                onClaimMainQuest: {
+                    onDispatch(.claimMainQuest)
+                },
+                onClaimDailyMission: { missionId in
+                    onDispatch(.claimDailyMission(missionId: missionId))
+                },
+                onClaimDailyBonus: {
+                    onDispatch(.claimDailyCompletionBonus)
+                },
+                onClose: { showQuests = false }
+            )
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showDailyRewards) {
+            DailyRewardsSheet(
+                state: state,
+                catalog: catalog,
+                now: now,
+                onClaim: {
+                    onDispatch(.claimDailyReward)
+                },
+                onClose: { showDailyRewards = false }
+            )
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showExpansion) {
+            ExpansionAndDecorSheet(
+                state: state,
+                catalog: catalog,
+                onUnlockZone: { zoneId in
+                    onDispatch(.unlockLandZone(zoneId: zoneId))
+                },
+                onBuyDecoration: { decoId in
+                    onDispatch(.buyDecoration(decorationId: decoId))
+                },
+                onStartPlaceDecoration: { decoId in
+                    showExpansion = false
+                    onSelectTool(.placeDecoration(decorationId: decoId))
+                },
+                onClose: { showExpansion = false }
             )
             .presentationDetents([.medium, .large])
         }
@@ -326,7 +477,6 @@ public struct MainFarmView: View {
 
     private var topHUD: some View {
         HStack(spacing: 8) {
-            // Level Emblem + Cozy Wooden XP Bar
             HStack(spacing: 8) {
                 ZStack {
                     Circle()
@@ -424,11 +574,10 @@ public struct MainFarmView: View {
         .padding(.horizontal, 12)
     }
 
-    // MARK: - Reference Image 1 Inspired Bottom Cozy Game Bar
+    // MARK: - Bottom Cozy Game Bar
 
     private var cozyBottomHUD: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            // Left Hero Sky-Blue Button -> Seed Shop
             GlossyHeroButton(
                 title: language == .vi ? "Hạt" : "Seeds",
                 artName: "ui_seed_pouch",
@@ -438,7 +587,6 @@ public struct MainFarmView: View {
                 showSeedShop = true
             }
 
-            // Center Scrollable Wooden Pedestals for Tools & Quick Plant Seeds
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .bottom, spacing: 8) {
                     WoodenPedestalItem(
@@ -480,7 +628,6 @@ public struct MainFarmView: View {
                 .padding(.top, 8)
             }
 
-            // Right Twin Honey-Gold Hero Buttons -> Animals & Factories
             GlossyHeroButton(
                 title: language == .vi ? "Thú" : "Animals",
                 artName: "ui_chick",
@@ -533,6 +680,9 @@ public struct MainFarmView: View {
         case .placeProductionBuilding(let buildingId):
             let name = catalog.building(id: buildingId)?.name.text(for: language) ?? buildingId
             return language == .vi ? "Chạm ô sáng để xây \(name)" : "Tap highlighted tile to build \(name)"
+        case .placeDecoration(let decoId):
+            let name = catalog.decoration(id: decoId)?.name.text(for: language) ?? decoId
+            return language == .vi ? "Chạm ô sáng để đặt \(name)" : "Tap highlighted tile to place \(name)"
         default:
             return ""
         }

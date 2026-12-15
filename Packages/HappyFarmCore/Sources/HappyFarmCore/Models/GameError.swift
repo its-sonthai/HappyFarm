@@ -75,6 +75,16 @@ public enum GameError: Error, Equatable, Sendable {
             return language == .vi ? "Sản phẩm chưa sẵn sàng thu hoạch." : "Animal product is not ready yet."
         case .outputTrayFull:
             return language == .vi ? "Khay thành phẩm đã đầy, hãy thu hoạch trước!" : "Output tray is full. Collect items first!"
+        case .maxUpgradeReached:
+            return language == .vi ? "Đã đạt cấp nâng cấp tối đa!" : "Maximum upgrade level reached!"
+        case .zoneAlreadyUnlocked:
+            return language == .vi ? "Khu đất này đã được mở khóa." : "This land zone is already unlocked."
+        case .questNotCompleted:
+            return language == .vi ? "Nhiệm vụ chưa hoàn thành." : "Quest is not completed yet."
+        case .alreadyClaimed:
+            return language == .vi ? "Bạn đã nhận phần thưởng này rồi." : "This reward has already been claimed."
+        case .orderOnCooldown:
+            return language == .vi ? "Đơn hàng mới đang được chuẩn bị." : "A new order is on its way."
         default:
             return language == .vi ? "Không thể thực hiện thao tác lúc này." : "Action could not be completed."
         }

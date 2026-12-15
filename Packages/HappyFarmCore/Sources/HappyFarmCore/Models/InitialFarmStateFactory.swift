@@ -29,7 +29,7 @@ public enum InitialFarmStateFactory {
             DailyMissionProgress(id: "\(dayKey)_\(template.id)", templateId: template.id)
         }
 
-        return FarmState(
+        var state = FarmState(
             schemaVersion: FarmState.currentSchemaVersion,
             player: PlayerProfile(
                 farmName: farmName,
@@ -74,5 +74,7 @@ public enum InitialFarmStateFactory {
                 lastSavedAt: now
             )
         )
+        OrderBoardEngine.ensureOrdersPopulated(state: &state, catalog: catalog, now: now)
+        return state
     }
 }

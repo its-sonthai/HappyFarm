@@ -5,12 +5,15 @@ public enum GameEngine {
     public static func tick(
         state: inout FarmState,
         catalog: GameCatalog,
-        now: Date
+        now: Date,
+        calendar: Calendar = .current
     ) {
         let effectiveNow = max(now, state.timestamps.lastSimulatedAt)
         FarmingEngine.advanceCrops(state: &state, catalog: catalog, now: effectiveNow)
         AnimalEngine.advanceAnimals(state: &state, catalog: catalog, now: effectiveNow)
         ProductionEngine.advanceProduction(state: &state, catalog: catalog, now: effectiveNow)
+        OrderBoardEngine.ensureOrdersPopulated(state: &state, catalog: catalog, now: effectiveNow)
+        QuestEngine.refreshDailyIfNeeded(state: &state, catalog: catalog, now: effectiveNow, calendar: calendar)
         state.timestamps.lastSimulatedAt = effectiveNow
     }
 
@@ -19,10 +22,11 @@ public enum GameEngine {
         _ command: FarmCommand,
         to state: inout FarmState,
         catalog: GameCatalog,
-        now: Date
+        now: Date,
+        calendar: Calendar = .current
     ) -> Result<CommandOutcome, GameError> {
         let effectiveNow = max(now, state.timestamps.lastSimulatedAt)
-        tick(state: &state, catalog: catalog, now: effectiveNow)
+        tick(state: &state, catalog: catalog, now: effectiveNow, calendar: calendar)
 
         var working = state
         let result: Result<[GameEvent], GameError>
@@ -48,23 +52,6 @@ public enum GameEngine {
 
         case .movePlot(let plotId, let coord):
             result = FarmingEngine.movePlot(plotId: plotId, to: coord, state: &working, catalog: catalog)
-
-        case .sellItemDirectly(let itemId, let quantity):
-            result = sellItemDirectly(itemId: itemId, quantity: quantity, state: &working, catalog: catalog)
-
-        case .setLanguage(let language):
-            working.player.language = language
-            result = .success([])
-
-        case .renameFarm(let newName):
-            let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { return .failure(.invalidQuantity) }
-            working.player.farmName = String(trimmed.prefix(32))
-            result = .success([])
-
-        case .advanceFTUE(let step):
-            working.player.ftueStep = max(working.player.ftueStep, step)
-            result = .success([])
 
         case .buildAnimalPen(let animalId, let origin):
             result = AnimalEngine.buildPen(animalId: animalId, origin: origin, state: &working, catalog: catalog)
@@ -105,26 +92,63 @@ public enum GameEngine {
         case .upgradeProductionBuilding(let buildingInstanceId):
             result = ProductionEngine.upgradeBuilding(buildingInstanceId: buildingInstanceId, state: &working, catalog: catalog)
 
-        case .deliverOrder,
-             .trashOrder,
-             .upgradeStorage,
-             .unlockLandZone,
-             .buyDecoration,
-             .placeDecoration,
-             .removePlacedDecoration,
-             .claimMainQuest,
-             .claimDailyMission,
-             .claimDailyCompletionBonus,
-             .claimDailyReward:
-            result = .failure(.unsupportedAction)
+        case .sellItemDirectly(let itemId, let quantity):
+            result = sellItemDirectly(itemId: itemId, quantity: quantity, state: &working, catalog: catalog)
+
+        case .deliverOrder(let orderId):
+            result = OrderBoardEngine.deliverOrder(orderId: orderId, now: effectiveNow, state: &working, catalog: catalog)
+
+        case .trashOrder(let orderId):
+            result = OrderBoardEngine.trashOrder(orderId: orderId, now: effectiveNow, state: &working)
+
+        case .upgradeStorage(let bucket):
+            result = ExpansionEngine.upgradeStorage(bucket: bucket, state: &working, catalog: catalog)
+
+        case .unlockLandZone(let zoneId):
+            result = ExpansionEngine.unlockLandZone(zoneId: zoneId, state: &working, catalog: catalog)
+
+        case .buyDecoration(let decorationId):
+            result = ExpansionEngine.buyDecoration(decorationId: decorationId, state: &working, catalog: catalog)
+
+        case .placeDecoration(let decorationId, let origin):
+            result = ExpansionEngine.placeDecoration(decorationId: decorationId, origin: origin, state: &working, catalog: catalog)
+
+        case .removePlacedDecoration(let instanceId):
+            result = ExpansionEngine.removePlacedDecoration(instanceId: instanceId, state: &working)
+
+        case .claimMainQuest:
+            result = QuestEngine.claimMainQuest(state: &working, catalog: catalog)
+
+        case .claimDailyMission(let missionId):
+            result = QuestEngine.claimDailyMission(missionId: missionId, state: &working, catalog: catalog)
+
+        case .claimDailyCompletionBonus:
+            result = QuestEngine.claimDailyCompletionBonus(state: &working, catalog: catalog)
+
+        case .claimDailyReward:
+            result = QuestEngine.claimDailyReward(now: effectiveNow, state: &working, catalog: catalog, calendar: calendar)
+
+        case .setLanguage(let language):
+            working.player.language = language
+            result = .success([])
+
+        case .renameFarm(let newName):
+            let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return .failure(.invalidQuantity) }
+            working.player.farmName = String(trimmed.prefix(32))
+            result = .success([])
+
+        case .advanceFTUE(let step):
+            working.player.ftueStep = max(working.player.ftueStep, step)
+            result = .success([])
         }
 
         switch result {
         case .success(let events):
+            QuestEngine.record(events: events, state: &working, catalog: catalog)
             state = working
             return .success(CommandOutcome(events: events))
         case .failure(let error):
-            // Transactional rollback: `state` remains completely unchanged on error
             return .failure(error)
         }
     }

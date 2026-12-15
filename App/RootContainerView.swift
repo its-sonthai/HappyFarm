@@ -16,6 +16,7 @@ struct RootContainerView: View {
             selectedPenId: store.selectedPenId,
             selectedBuildingId: store.selectedBuildingId,
             storageOpenSignal: store.storageOpenSignal,
+            marketOpenSignal: store.marketOpenSignal,
             toastMessage: store.toastMessage,
             toastIsError: store.toastIsError,
             onSelectTool: { tool in

@@ -6,6 +6,7 @@ public struct StorageSheet: View {
     public let state: FarmState
     public let catalog: GameCatalog
     public let onSellItem: (String, Int) -> Void
+    public let onUpgradeStorage: (StorageBucket) -> Void
     public let onClose: () -> Void
 
     @State private var selectedBucket: StorageBucket = .silo
@@ -14,11 +15,13 @@ public struct StorageSheet: View {
         state: FarmState,
         catalog: GameCatalog,
         onSellItem: @escaping (String, Int) -> Void,
+        onUpgradeStorage: @escaping (StorageBucket) -> Void,
         onClose: @escaping () -> Void
     ) {
         self.state = state
         self.catalog = catalog
         self.onSellItem = onSellItem
+        self.onUpgradeStorage = onUpgradeStorage
         self.onClose = onClose
     }
 
@@ -76,6 +79,27 @@ public struct StorageSheet: View {
 
                     ProgressView(value: ratio)
                         .tint(ratio >= 1.0 ? CozyTheme.softCoral : (ratio >= 0.8 ? CozyTheme.honeyAmber : CozyTheme.leafGreen))
+
+                    let currentLevel = selectedBucket == .silo ? state.storage.siloUpgradeLevel : state.storage.barnUpgradeLevel
+                    if currentLevel < catalog.world.maxStorageUpgradeLevel {
+                        let cost = catalog.world.storageUpgradeCost(currentUpgradeLevel: currentLevel)
+                        let step = catalog.world.storageUpgradeStep
+                        HStack {
+                            Text(language == .vi ? "Mở rộng thêm +\(step) chỗ chứa" : "Expand capacity by +\(step)")
+                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .foregroundStyle(CozyTheme.espressoOutline.opacity(0.75))
+                            Spacer()
+                            CozyGlossyActionButton(
+                                title: "+\(step) • \(cost) \(language == .vi ? "Xu" : "Coins")",
+                                palette: .honeyAmber,
+                                enabled: state.player.coins >= cost
+                            ) {
+                                CozyHaptics.success()
+                                onUpgradeStorage(selectedBucket)
+                            }
+                        }
+                        .padding(.top, 4)
+                    }
                 }
                 .padding()
                 .background(Color(hex: "#FFFBF0"))

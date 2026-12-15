@@ -91,6 +91,33 @@ public enum FarmArtCatalog {
         "building_\(buildingId)"
     }
 
+    public static func decorationSpriteName(decorationId: String) -> String {
+        switch decorationId {
+        case "deco_wood_fence", "deco_garden_bench":
+            return "prop_fence_flowers"
+        case "deco_stone_path":
+            return "path_cobble_tile"
+        case "deco_daisy_patch", "deco_garden_lamp":
+            return "prop_wildflowers"
+        case "deco_flower_arch", "deco_lantern_post":
+            return "prop_berry_bush"
+        case "deco_cozy_well", "deco_village_gazebo":
+            return "prop_wishing_well"
+        case "deco_mini_windmill":
+            return "building_feed_mill"
+        case "deco_cozy_cafe":
+            return "landmark_market_stall"
+        case "deco_pond_bridge", "deco_festival_fountain":
+            return "prop_pond"
+        case "deco_hot_air_balloon":
+            return "prop_apple_tree"
+        case "deco_cozy_doghouse":
+            return "pet_corgi"
+        default:
+            return "prop_wildflowers"
+        }
+    }
+
     public static func itemSpriteName(for item: ItemDefinition) -> String {
         if resourceURL(named: item.id) != nil {
             return item.id

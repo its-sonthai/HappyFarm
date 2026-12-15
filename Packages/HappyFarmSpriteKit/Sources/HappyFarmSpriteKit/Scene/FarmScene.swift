@@ -25,6 +25,7 @@ public final class FarmScene: SKScene {
     private var plotNodes: [UUID: PlotNode] = [:]
     private var penNodes: [UUID: AnimalPenNode] = [:]
     private var buildingNodes: [UUID: ProductionBuildingNode] = [:]
+    private var decorationNodes: [UUID: SKNode] = [:]
 
     private var plotIdByCoord: [GridCoord: UUID] = [:]
     private var penIdByCoord: [GridCoord: UUID] = [:]
@@ -88,6 +89,7 @@ public final class FarmScene: SKScene {
         syncPlots(state: state, catalog: catalog, now: now)
         syncAnimalPens(state: state, catalog: catalog)
         syncProductionBuildings(state: state, catalog: catalog, now: now)
+        syncDecorations(state: state, catalog: catalog)
 
         if activeTool.isPlacementTool {
             rebuildPlacementHighlights()
@@ -191,6 +193,36 @@ public final class FarmScene: SKScene {
             node.sync(with: building, catalog: catalog, now: now)
         }
         buildingIdByCoord = nextBuildingCoords
+    }
+
+    private func syncDecorations(state: FarmState, catalog: GameCatalog) {
+        let currentIds = Set(state.world.decorations.keys)
+        for (existingId, node) in decorationNodes where !currentIds.contains(existingId) {
+            node.removeFromParent()
+            decorationNodes.removeValue(forKey: existingId)
+        }
+
+        for (instanceId, placed) in state.world.decorations {
+            guard let def = catalog.decoration(id: placed.decorationId) else { continue }
+            let rect = GridRect(origin: placed.origin, size: def.footprint)
+            let node: SKNode
+            if let existing = decorationNodes[instanceId] {
+                node = existing
+            } else {
+                let width: CGFloat = def.footprint.width >= 2 ? 128 : 82
+                let spriteName = FarmArtCatalog.decorationSpriteName(decorationId: def.id)
+                let created = def.id == "deco_stone_path"
+                    ? CozyArtworkFactory.makeSunlitPathTile(projection: projection)
+                    : CozyArtworkFactory.makePropSprite(named: spriteName, targetWidth: width)
+                structureLayer.addChild(created)
+                decorationNodes[instanceId] = created
+                node = created
+            }
+            node.position = worldCenter(for: rect)
+            let front = GridCoord(x: rect.maxXExclusive - 1, y: rect.maxYExclusive - 1)
+            let layer: IsometricLayer = def.id == "deco_stone_path" ? .groundOverlay : .cropOrEntity
+            node.zPosition = projection.zPosition(for: front, layer: layer, subOffset: 0.1)
+        }
     }
 
     private func worldCenter(for rect: GridRect) -> CGPoint {
@@ -359,6 +391,26 @@ public final class FarmScene: SKScene {
                 }
             case .itemSold(_, _, let coinsEarned):
                 FarmEffects.spawnCoinsBurst(in: fxLayer, at: cameraNode.position, coinsEarned: coinsEarned)
+            case .orderDelivered(_, let coinsEarned, _):
+                FarmEffects.spawnCoinsBurst(in: fxLayer, at: cameraNode.position, coinsEarned: coinsEarned)
+            case .zoneUnlocked(let zoneId):
+                if let zone = catalog.landZone(id: zoneId) {
+                    FarmEffects.spawnConstructionDust(in: fxLayer, at: worldCenter(for: zone.rect))
+                }
+            case .decorationPlaced(_, let charmAdded):
+                FarmEffects.spawnHarvestBurst(
+                    in: fxLayer,
+                    at: cameraNode.position,
+                    accentHex: "#F6AE2D",
+                    floatingText: "+\(charmAdded) Charm"
+                )
+            case .mainQuestClaimed, .dailyMissionClaimed, .dailyBonusClaimed, .dailyRewardClaimed:
+                FarmEffects.spawnHarvestBurst(
+                    in: fxLayer,
+                    at: cameraNode.position,
+                    accentHex: "#FFE156",
+                    floatingText: "Reward!"
+                )
             case .leveledUp(let newLevel, _, _, _):
                 FarmEffects.spawnFloatingBanner(
                     in: fxLayer,
@@ -542,6 +594,8 @@ public final class FarmScene: SKScene {
             return catalog.animal(id: animalId)?.penFootprint
         case .placeProductionBuilding(let buildingId):
             return catalog.building(id: buildingId)?.footprint
+        case .placeDecoration(let decorationId):
+            return catalog.decoration(id: decorationId)?.footprint
         default:
             return nil
         }

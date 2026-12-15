@@ -9,19 +9,20 @@ public enum FarmInteractionTool: Equatable, Hashable, Sendable {
     case placeNewPlot
     case placeAnimalPen(animalId: String)
     case placeProductionBuilding(buildingId: String)
+    case placeDecoration(decorationId: String)
 
     public var supportsSweepGesture: Bool {
         switch self {
         case .plant, .water, .harvest:
             return true
-        case .inspect, .placeNewPlot, .placeAnimalPen, .placeProductionBuilding:
+        case .inspect, .placeNewPlot, .placeAnimalPen, .placeProductionBuilding, .placeDecoration:
             return false
         }
     }
 
     public var isPlacementTool: Bool {
         switch self {
-        case .placeNewPlot, .placeAnimalPen, .placeProductionBuilding:
+        case .placeNewPlot, .placeAnimalPen, .placeProductionBuilding, .placeDecoration:
             return true
         default:
             return false

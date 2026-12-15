@@ -117,4 +117,27 @@ final class HappyFarmIntegrationTests: XCTestCase {
         XCTAssertNoThrow(try store.dispatch(.collectProductionOutput(buildingInstanceId: bakeryId)).get())
         XCTAssertEqual(store.state.storage.quantity(of: "good_bread"), 1)
     }
+
+    @MainActor
+    func testGameStoreOrdersQuestsDailyAndExpansionIntegration() throws {
+        let catalog = try GameCatalog.loadBundled()
+        let repo = InMemoryFarmRepository()
+        let clock = MutableTestClock(initialDate: Date(timeIntervalSince1970: 1_760_000_000))
+
+        let store = GameStore(catalog: catalog, repository: repo, clock: clock)
+
+        // Claim Day 1 Daily Reward
+        XCTAssertNoThrow(try store.dispatch(.claimDailyReward).get())
+        XCTAssertEqual(store.state.quests.dailyRewardStreak, 1)
+
+        // Upgrade Silo (+20 -> 60)
+        XCTAssertNoThrow(try store.dispatch(.upgradeStorage(bucket: .silo)).get())
+        XCTAssertEqual(store.state.storage.siloCapacity, 60)
+
+        // Tapping physical Order Board opens Market; tapping Storage Barn opens Storage
+        store.handleSceneInteraction(.tappedLandmark(.orderBoard))
+        XCTAssertEqual(store.marketOpenSignal, 1)
+        store.handleSceneInteraction(.tappedLandmark(.storageBarn))
+        XCTAssertEqual(store.storageOpenSignal, 1)
+    }
 }

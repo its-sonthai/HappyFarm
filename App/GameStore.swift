@@ -24,6 +24,7 @@ public final class GameStore {
     public var selectedPenId: UUID?
     public var selectedBuildingId: UUID?
     public private(set) var storageOpenSignal: Int = 0
+    public private(set) var marketOpenSignal: Int = 0
 
     public private(set) var toastMessage: String?
     public private(set) var toastIsError: Bool = false
@@ -150,12 +151,10 @@ public final class GameStore {
                     lang == .vi ? "Nhà Chính — \(state.player.farmName)" : "Farmhouse — \(state.player.farmName)",
                     isError: false
                 )
-            case .orderBoard:
-                showToast(
-                    lang == .vi ? "Bảng Đơn Hàng Làng — Sẵn sàng đón dân làng!" : "Village Order Board — Welcome to \(state.player.farmName)!",
-                    isError: false
-                )
-            case .storageBarn, .marketStall:
+            case .orderBoard, .marketStall:
+                CozyHaptics.lightTap()
+                marketOpenSignal += 1
+            case .storageBarn:
                 CozyHaptics.lightTap()
                 storageOpenSignal += 1
             }
@@ -185,6 +184,15 @@ public final class GameStore {
             if case .success = res {
                 CozyHaptics.success()
                 activeTool = .inspect
+            }
+
+        case .placeDecoration(let decorationId):
+            let res = dispatch(.placeDecoration(decorationId: decorationId, origin: coord))
+            if case .success = res {
+                CozyHaptics.success()
+                if state.storage.storedDecorations[decorationId, default: 0] == 0 {
+                    activeTool = .inspect
+                }
             }
 
         default:
@@ -222,7 +230,7 @@ public final class GameStore {
         case .harvest:
             dispatch(.harvestPlot(plotId: plotId))
 
-        case .placeNewPlot, .placeAnimalPen, .placeProductionBuilding:
+        case .placeNewPlot, .placeAnimalPen, .placeProductionBuilding, .placeDecoration:
             break
         }
     }
