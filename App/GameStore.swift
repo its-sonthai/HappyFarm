@@ -10,6 +10,7 @@ import Observation
 @Observable
 public final class GameStore {
     public let catalog: GameCatalog
+    public let preferences: FarmPreferences
     public private(set) var state: FarmState
     public private(set) var currentTime: Date
     public var activeTool: FarmInteractionTool = .inspect {
@@ -25,6 +26,7 @@ public final class GameStore {
     public var selectedBuildingId: UUID?
     public private(set) var storageOpenSignal: Int = 0
     public private(set) var marketOpenSignal: Int = 0
+    public private(set) var settingsOpenSignal: Int = 0
 
     public private(set) var toastMessage: String?
     public private(set) var toastIsError: Bool = false
@@ -38,11 +40,13 @@ public final class GameStore {
     public init(
         catalog: GameCatalog,
         repository: FarmRepository = InMemoryFarmRepository(),
-        clock: GameClock = SystemGameClock()
+        clock: GameClock = SystemGameClock(),
+        preferences: FarmPreferences? = nil
     ) {
         self.catalog = catalog
         self.repository = repository
         self.clock = clock
+        self.preferences = preferences ?? FarmPreferences()
 
         let now = clock.now()
         self.currentTime = now
@@ -76,7 +80,21 @@ public final class GameStore {
         selectedBuildingId = instanceId
     }
 
-    // MARK: - Simulation Loop
+    // MARK: - Lifecycle & Simulation Loop
+
+    public func onSceneBecameActive() {
+        scene.isPaused = false
+        preferences.applyToSubsystems()
+        CozyAudioService.shared.resumeFromBackground()
+        CozyAudioService.shared.startBGMIfReady()
+        tickNow()
+    }
+
+    public func onSceneEnteredBackground() {
+        scene.isPaused = true
+        CozyAudioService.shared.pauseForBackground()
+        persistNow()
+    }
 
     public func tickNow() {
         let now = clock.now()
@@ -95,6 +113,29 @@ public final class GameStore {
         try? repository.save(state, at: now)
     }
 
+    public func resetFarm() {
+        let now = clock.now()
+        let keepLanguage = state.player.language
+        try? repository.reset()
+
+        clearSelections()
+        activeTool = .inspect
+        currentTime = now
+        state = InitialFarmStateFactory.makeInitialState(
+            catalog: catalog,
+            now: now,
+            language: keepLanguage
+        )
+        try? repository.save(state, at: now)
+        scene.sync(state: state, catalog: catalog, now: now)
+        scene.centerCameraOnFarm(catalog: catalog)
+        CozyAudioService.shared.play(.tap)
+        showToast(
+            keepLanguage == .vi ? "Đã tạo mới ngôi làng của bạn!" : "Fresh village started!",
+            isError: false
+        )
+    }
+
     // MARK: - Command Dispatch
 
     @discardableResult
@@ -105,6 +146,7 @@ public final class GameStore {
         let outcome = GameEngine.apply(command, to: &state, catalog: catalog, now: now)
         switch outcome {
         case .success(let result):
+            advanceOnboardingIfNeeded(for: result.events, now: now)
             scene.sync(state: state, catalog: catalog, now: now)
             scene.playEffects(for: result.events, state: state, catalog: catalog)
             handleSuccessFeedback(events: result.events, command: command)
@@ -113,9 +155,37 @@ public final class GameStore {
         case .failure(let error):
             if !(silentOnInvalidPlotState && error == .invalidPlotState) {
                 CozyHaptics.warning()
+                CozyAudioService.shared.play(.error)
                 showToast(error.message(for: state.player.language), isError: true)
             }
             return .failure(error)
+        }
+    }
+
+    private func advanceOnboardingIfNeeded(for events: [GameEvent], now: Date) {
+        let current = state.player.ftueStep
+        guard OnboardingGuide.isActive(ftueStep: current) else { return }
+
+        var targetStep: Int?
+        for event in events {
+            switch event {
+            case .cropPlanted where current == 0:
+                targetStep = max(targetStep ?? 0, 1)
+            case .cropWatered where current <= 1:
+                targetStep = max(targetStep ?? 0, 2)
+            case .cropHarvested where current <= 2:
+                targetStep = max(targetStep ?? 0, 3)
+            case .itemSold, .orderDelivered, .mainQuestClaimed:
+                if current == 3 {
+                    targetStep = max(targetStep ?? 0, 4)
+                }
+            default:
+                break
+            }
+        }
+
+        if let targetStep, targetStep > current {
+            _ = GameEngine.apply(.advanceFTUE(step: targetStep), to: &state, catalog: catalog, now: now)
         }
     }
 
@@ -132,11 +202,13 @@ public final class GameStore {
         case .tappedPen(let penId):
             clearSelections()
             CozyHaptics.lightTap()
+            CozyAudioService.shared.play(.tap)
             selectedPenId = penId
 
         case .tappedBuilding(let buildingId):
             clearSelections()
             CozyHaptics.lightTap()
+            CozyAudioService.shared.play(.tap)
             selectedBuildingId = buildingId
 
         case .tappedTile(let coord):
@@ -144,18 +216,14 @@ public final class GameStore {
 
         case .tappedLandmark(let landmark):
             clearSelections()
-            let lang = state.player.language
+            CozyHaptics.lightTap()
+            CozyAudioService.shared.play(.tap)
             switch landmark {
             case .farmhouse:
-                showToast(
-                    lang == .vi ? "Nhà Chính — \(state.player.farmName)" : "Farmhouse — \(state.player.farmName)",
-                    isError: false
-                )
+                settingsOpenSignal += 1
             case .orderBoard, .marketStall:
-                CozyHaptics.lightTap()
                 marketOpenSignal += 1
             case .storageBarn:
-                CozyHaptics.lightTap()
                 storageOpenSignal += 1
             }
         }
@@ -214,6 +282,7 @@ public final class GameStore {
                 clearSelections()
             case .emptySoil, .growing:
                 CozyHaptics.lightTap()
+                CozyAudioService.shared.play(.tap)
                 clearSelections()
                 selectedPlotId = plotId
             }
@@ -261,15 +330,28 @@ public final class GameStore {
 
     private func handleSuccessFeedback(events: [GameEvent], command: FarmCommand) {
         let lang = state.player.language
+        var playedSound: CozySoundEffect?
 
         for event in events {
             switch event {
-            case .cropPlanted, .cropWatered, .recipeEnqueued:
+            case .cropPlanted:
                 CozyHaptics.lightTap()
-            case .cropHarvested, .animalFed, .animalProductCollected, .productionCollected, .penBuilt, .productionBuildingBuilt:
+                playedSound = playedSound ?? .plant
+            case .cropWatered:
+                CozyHaptics.lightTap()
+                playedSound = playedSound ?? .water
+            case .cropHarvested, .animalProductCollected, .productionCollected:
                 CozyHaptics.success()
+                playedSound = playedSound ?? .harvest
+            case .itemSold, .orderDelivered, .mainQuestClaimed, .dailyMissionClaimed, .dailyBonusClaimed, .dailyRewardClaimed:
+                CozyHaptics.success()
+                playedSound = .coin
+            case .recipeEnqueued, .animalFed, .penBuilt, .productionBuildingBuilt, .decorationPlaced, .zoneUnlocked, .storageUpgraded:
+                CozyHaptics.success()
+                playedSound = playedSound ?? .craft
             case .leveledUp(let newLevel, let coins, let gems, let plots):
                 CozyHaptics.success()
+                playedSound = .levelUp
                 let plotBonus = plots > 0 ? (lang == .vi ? ", +\(plots) Ô Đất" : ", +\(plots) Plots") : ""
                 let msg = lang == .vi
                     ? "Lên Cấp \(newLevel)! +\(coins) Xu, +\(gems) Kim Cương\(plotBonus)"
@@ -278,6 +360,14 @@ public final class GameStore {
             default:
                 break
             }
+        }
+
+        if let sound = playedSound {
+            CozyAudioService.shared.play(sound)
+        } else if case .renameFarm = command {
+            CozyHaptics.success()
+            CozyAudioService.shared.play(.tap)
+            showToast(lang == .vi ? "Đã đổi tên nông trại!" : "Farm renamed!", isError: false)
         }
 
         if case .plantCrop(let plotId, _) = command, selectedPlotId == plotId {

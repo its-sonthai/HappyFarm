@@ -61,7 +61,8 @@ final class VisualSnapshotQATests: XCTestCase {
         let profiles: [(String, CGSize)] = [
             ("iPhoneSE", CGSize(width: 375, height: 667)),
             ("iPhone16Pro", CGSize(width: 393, height: 852)),
-            ("iPhone16ProMax", CGSize(width: 430, height: 932))
+            ("iPhone16ProMax", CGSize(width: 430, height: 932)),
+            ("iPadAir", CGSize(width: 820, height: 1180))
         ]
 
         for (label, size) in profiles {

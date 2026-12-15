@@ -8,19 +8,24 @@ import UIKit
 
 @MainActor
 public enum CozyHaptics {
+    public static var isEnabled: Bool = true
+
     public static func lightTap() {
+        guard isEnabled else { return }
         #if canImport(UIKit)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         #endif
     }
 
     public static func success() {
+        guard isEnabled else { return }
         #if canImport(UIKit)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         #endif
     }
 
     public static func warning() {
+        guard isEnabled else { return }
         #if canImport(UIKit)
         UINotificationFeedbackGenerator().notificationOccurred(.warning)
         #endif

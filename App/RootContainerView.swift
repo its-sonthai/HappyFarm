@@ -17,6 +17,8 @@ struct RootContainerView: View {
             selectedBuildingId: store.selectedBuildingId,
             storageOpenSignal: store.storageOpenSignal,
             marketOpenSignal: store.marketOpenSignal,
+            settingsOpenSignal: store.settingsOpenSignal,
+            preferences: store.preferences,
             toastMessage: store.toastMessage,
             toastIsError: store.toastIsError,
             onSelectTool: { tool in
@@ -33,12 +35,17 @@ struct RootContainerView: View {
             },
             onRecenterCamera: {
                 store.recenterCamera()
+            },
+            onSaveNow: {
+                store.persistNow()
+            },
+            onResetFarm: {
+                store.resetFarm()
             }
         )
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
-            store.scene.isPaused = false
-            store.tickNow()
+            store.onSceneBecameActive()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { break }
@@ -47,8 +54,7 @@ struct RootContainerView: View {
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .inactive || newPhase == .background {
-                store.scene.isPaused = true
-                store.persistNow()
+                store.onSceneEnteredBackground()
             }
         }
     }

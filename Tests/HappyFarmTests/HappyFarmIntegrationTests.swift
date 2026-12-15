@@ -2,6 +2,7 @@ import Foundation
 import HappyFarmCore
 import HappyFarmPersistence
 import HappyFarmSpriteKit
+import HappyFarmUI
 import XCTest
 @testable import HappyFarm
 
@@ -134,10 +135,99 @@ final class HappyFarmIntegrationTests: XCTestCase {
         XCTAssertNoThrow(try store.dispatch(.upgradeStorage(bucket: .silo)).get())
         XCTAssertEqual(store.state.storage.siloCapacity, 60)
 
-        // Tapping physical Order Board opens Market; tapping Storage Barn opens Storage
+        // Tapping physical Order Board opens Market; tapping Storage Barn opens Storage; tapping Farmhouse opens Settings
         store.handleSceneInteraction(.tappedLandmark(.orderBoard))
         XCTAssertEqual(store.marketOpenSignal, 1)
         store.handleSceneInteraction(.tappedLandmark(.storageBarn))
         XCTAssertEqual(store.storageOpenSignal, 1)
+        store.handleSceneInteraction(.tappedLandmark(.farmhouse))
+        XCTAssertEqual(store.settingsOpenSignal, 1)
+    }
+
+    @MainActor
+    func testPhase6OnboardingFiveStepProgressionAndSkip() throws {
+        let catalog = try GameCatalog.loadBundled()
+        let repo = InMemoryFarmRepository()
+        let clock = MutableTestClock(initialDate: Date(timeIntervalSince1970: 1_760_000_000))
+        let suiteName = "happyfarm.test.ftue.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = GameStore(catalog: catalog, repository: repo, clock: clock, preferences: FarmPreferences(defaults: defaults))
+        XCTAssertEqual(store.state.player.ftueStep, 0)
+        XCTAssertTrue(OnboardingGuide.isActive(ftueStep: store.state.player.ftueStep))
+
+        let plotId = try XCTUnwrap(store.state.world.plots.keys.first)
+
+        // Step 0 -> 1: Plant Wheat
+        XCTAssertNoThrow(try store.dispatch(.plantCrop(plotId: plotId, cropId: "wheat")).get())
+        XCTAssertEqual(store.state.player.ftueStep, 1)
+
+        // Step 1 -> 2: Water plot
+        XCTAssertNoThrow(try store.dispatch(.waterPlot(plotId: plotId)).get())
+        XCTAssertEqual(store.state.player.ftueStep, 2)
+
+        // Step 2 -> 3: Harvest plot
+        clock.advance(by: 30)
+        XCTAssertNoThrow(try store.dispatch(.harvestPlot(plotId: plotId)).get())
+        XCTAssertEqual(store.state.player.ftueStep, 3)
+
+        // Step 3 -> 4: Sell item or claim quest
+        XCTAssertNoThrow(try store.dispatch(.sellItemDirectly(itemId: "crop_wheat", quantity: 1)).get())
+        XCTAssertEqual(store.state.player.ftueStep, 4)
+
+        // Step 4 -> 5: Finish tutorial
+        XCTAssertNoThrow(try store.dispatch(.advanceFTUE(step: OnboardingGuide.completedStep)).get())
+        XCTAssertEqual(store.state.player.ftueStep, 5)
+        XCTAssertFalse(OnboardingGuide.isActive(ftueStep: store.state.player.ftueStep))
+    }
+
+    @MainActor
+    func testPhase6PreferencesAudioHapticsRenameAndReset() throws {
+        let catalog = try GameCatalog.loadBundled()
+        let repo = InMemoryFarmRepository()
+        let clock = MutableTestClock(initialDate: Date(timeIntervalSince1970: 1_760_000_000))
+        let suiteName = "happyfarm.test.prefs.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let prefs = FarmPreferences(defaults: defaults)
+        prefs.bgmVolume = 1.4 // clamps to 1.0
+        prefs.sfxVolume = -0.3 // clamps to 0.0
+        prefs.hapticsEnabled = false
+        prefs.notificationsEnabled = false
+
+        XCTAssertEqual(prefs.bgmVolume, 1.0, accuracy: 0.001)
+        XCTAssertEqual(prefs.sfxVolume, 0.0, accuracy: 0.001)
+        XCTAssertFalse(CozyHaptics.isEnabled)
+        XCTAssertEqual(CozyAudioService.shared.bgmVolume, 1.0, accuracy: 0.001)
+        XCTAssertEqual(CozyAudioService.shared.sfxVolume, 0.0, accuracy: 0.001)
+
+        // Reload preferences from same UserDefaults suite
+        let reloadedPrefs = FarmPreferences(defaults: defaults)
+        XCTAssertEqual(reloadedPrefs.bgmVolume, 1.0, accuracy: 0.001)
+        XCTAssertEqual(reloadedPrefs.sfxVolume, 0.0, accuracy: 0.001)
+        XCTAssertFalse(reloadedPrefs.hapticsEnabled)
+        XCTAssertFalse(reloadedPrefs.notificationsEnabled)
+
+        // Restore haptics for clean state
+        reloadedPrefs.hapticsEnabled = true
+        XCTAssertTrue(CozyHaptics.isEnabled)
+
+        // Rename farm, earn coins, then reset back to fresh starter farm preserving language
+        let store = GameStore(catalog: catalog, repository: repo, clock: clock, preferences: reloadedPrefs)
+        XCTAssertNoThrow(try store.dispatch(.setLanguage(.en)).get())
+        XCTAssertNoThrow(try store.dispatch(.renameFarm("Sunny Clover Farm")).get())
+        XCTAssertEqual(store.state.player.farmName, "Sunny Clover Farm")
+
+        XCTAssertNoThrow(try store.dispatch(.claimDailyReward).get())
+        XCTAssertEqual(store.state.quests.dailyRewardStreak, 1)
+
+        store.resetFarm()
+        XCTAssertEqual(store.state.player.farmName, "My Little Village")
+        XCTAssertEqual(store.state.player.language, .en)
+        XCTAssertEqual(store.state.player.level, 1)
+        XCTAssertEqual(store.state.player.ftueStep, 0)
+        XCTAssertEqual(store.state.quests.dailyRewardStreak, 0)
     }
 }

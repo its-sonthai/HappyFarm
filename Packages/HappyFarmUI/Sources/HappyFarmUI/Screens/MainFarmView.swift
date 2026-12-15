@@ -3,6 +3,8 @@ import HappyFarmSpriteKit
 import SwiftUI
 
 public struct MainFarmView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
     public let state: FarmState
     public let catalog: GameCatalog
     public let scene: FarmScene
@@ -13,6 +15,8 @@ public struct MainFarmView: View {
     public let selectedBuildingId: UUID?
     public let storageOpenSignal: Int
     public let marketOpenSignal: Int
+    public let settingsOpenSignal: Int
+    public let preferences: FarmPreferences
     public let toastMessage: String?
     public let toastIsError: Bool
 
@@ -21,15 +25,19 @@ public struct MainFarmView: View {
     public let onOpenBuilding: (UUID) -> Void
     public let onDismissSelection: () -> Void
     public let onRecenterCamera: () -> Void
+    public let onSaveNow: () -> Void
+    public let onResetFarm: () -> Void
 
     @State private var showSeedShop = false
     @State private var showAnimalShop = false
     @State private var showFactoryDirectory = false
     @State private var showStorage = false
+    @State private var showInventory = false
     @State private var showMarket = false
     @State private var showQuests = false
     @State private var showDailyRewards = false
     @State private var showExpansion = false
+    @State private var showSettings = false
 
     public init(
         state: FarmState,
@@ -42,13 +50,17 @@ public struct MainFarmView: View {
         selectedBuildingId: UUID?,
         storageOpenSignal: Int = 0,
         marketOpenSignal: Int = 0,
+        settingsOpenSignal: Int = 0,
+        preferences: FarmPreferences,
         toastMessage: String?,
         toastIsError: Bool,
         onSelectTool: @escaping (FarmInteractionTool) -> Void,
         onDispatch: @escaping (FarmCommand) -> Void,
         onOpenBuilding: @escaping (UUID) -> Void,
         onDismissSelection: @escaping () -> Void,
-        onRecenterCamera: @escaping () -> Void
+        onRecenterCamera: @escaping () -> Void,
+        onSaveNow: @escaping () -> Void = {},
+        onResetFarm: @escaping () -> Void = {}
     ) {
         self.state = state
         self.catalog = catalog
@@ -60,6 +72,8 @@ public struct MainFarmView: View {
         self.selectedBuildingId = selectedBuildingId
         self.storageOpenSignal = storageOpenSignal
         self.marketOpenSignal = marketOpenSignal
+        self.settingsOpenSignal = settingsOpenSignal
+        self.preferences = preferences
         self.toastMessage = toastMessage
         self.toastIsError = toastIsError
         self.onSelectTool = onSelectTool
@@ -67,9 +81,14 @@ public struct MainFarmView: View {
         self.onOpenBuilding = onOpenBuilding
         self.onDismissSelection = onDismissSelection
         self.onRecenterCamera = onRecenterCamera
+        self.onSaveNow = onSaveNow
+        self.onResetFarm = onResetFarm
     }
 
     private var language: AppLanguage { state.player.language }
+    private var isRegularWidth: Bool { horizontalSizeClass == .regular }
+    private var sideButtonSize: CGFloat { isRegularWidth ? 60 : 52 }
+    private var bottomHeroSize: CGFloat { isRegularWidth ? 70 : 62 }
 
     private var plotsNeedingWater: Int {
         state.world.plots.values.reduce(into: 0) { count, plot in
@@ -149,8 +168,9 @@ public struct MainFarmView: View {
             FarmCanvasView(scene: scene, activeTool: activeTool)
                 .ignoresSafeArea()
 
-            VStack(spacing: 10) {
+            VStack(spacing: isRegularWidth ? 12 : 8) {
                 topHUD
+                    .frame(maxWidth: isRegularWidth ? 860 : .infinity)
 
                 if activeTool.isPlacementTool {
                     placementBanner
@@ -158,18 +178,31 @@ public struct MainFarmView: View {
                 } else if let toastMessage {
                     CozyToastBanner(message: toastMessage, isError: toastIsError)
                         .transition(.move(edge: .top).combined(with: .opacity))
+                } else if OnboardingGuide.isActive(ftueStep: state.player.ftueStep) {
+                    OnboardingOverlay(
+                        step: state.player.ftueStep,
+                        language: language,
+                        onSelectTool: onSelectTool,
+                        onOpenQuests: { showQuests = true },
+                        onOpenMarket: { showMarket = true },
+                        onAdvanceStep: { nextStep in
+                            onDispatch(.advanceFTUE(step: nextStep))
+                        }
+                    )
+                    .padding(.horizontal, 12)
+                    .transition(.move(edge: .top).combined(with: .opacity))
                 }
 
                 Spacer()
 
                 // Left & Right Edge Cozy Quick-Access Buttons
                 HStack(alignment: .bottom) {
-                    VStack(spacing: 10) {
+                    VStack(spacing: isRegularWidth ? 12 : 9) {
                         GlossyHeroButton(
                             title: language == .vi ? "Nhiệm vụ" : "Quests",
                             artName: "fx_sparkle",
                             palette: .honeyAmber,
-                            size: 54,
+                            size: sideButtonSize,
                             badgeCount: claimableQuestCount
                         ) {
                             showQuests = true
@@ -179,23 +212,36 @@ public struct MainFarmView: View {
                             title: language == .vi ? "Quà ngày" : "Daily",
                             artName: "ui_gem",
                             palette: .gemViolet,
-                            size: 54,
+                            size: sideButtonSize,
                             badgeCount: dailyRewardBadge
                         ) {
                             showDailyRewards = true
                         }
+
+                        GlossyHeroButton(
+                            title: language == .vi ? "Túi đồ" : "Bag",
+                            artName: "ui_seed_pouch",
+                            palette: .skyBlue,
+                            size: sideButtonSize
+                        ) {
+                            showInventory = true
+                        }
+
+                        compactCreamCircleButton(artName: "ui_hammer") {
+                            showSettings = true
+                        }
                     }
-                    .padding(.leading, 12)
+                    .padding(.leading, isRegularWidth ? 20 : 12)
 
                     Spacer()
 
-                    VStack(spacing: 10) {
+                    VStack(spacing: isRegularWidth ? 12 : 9) {
                         if state.world.availablePlotsToPlace > 0 {
                             GlossyHeroButton(
                                 title: language == .vi ? "+Đất" : "+Plot",
                                 artName: "plot_soil_dry",
                                 palette: .leafGreen,
-                                size: 54,
+                                size: sideButtonSize,
                                 badgeCount: state.world.availablePlotsToPlace
                             ) {
                                 onSelectTool(.placeNewPlot)
@@ -206,7 +252,7 @@ public struct MainFarmView: View {
                             title: language == .vi ? "Chợ" : "Market",
                             artName: "landmark_order_truck",
                             palette: .leafGreen,
-                            size: 54,
+                            size: sideButtonSize,
                             badgeCount: deliverableOrderCount
                         ) {
                             showMarket = true
@@ -216,7 +262,7 @@ public struct MainFarmView: View {
                             title: language == .vi ? "Mở rộng" : "Village",
                             artName: "prop_oak_tree",
                             palette: .skyBlue,
-                            size: 54
+                            size: sideButtonSize
                         ) {
                             showExpansion = true
                         }
@@ -225,35 +271,16 @@ public struct MainFarmView: View {
                             title: language == .vi ? "Kho" : "Barn",
                             artName: "ui_barn",
                             palette: .honeyAmber,
-                            size: 54
+                            size: sideButtonSize
                         ) {
                             showStorage = true
                         }
 
-                        Button {
-                            CozyHaptics.lightTap()
+                        compactCreamCircleButton(artName: "ui_recenter") {
                             onRecenterCamera()
-                        } label: {
-                            ZStack {
-                                Circle()
-                                    .fill(Color(hex: "#B98B56"))
-                                    .offset(y: 2.5)
-                                Circle()
-                                    .fill(
-                                        LinearGradient(
-                                            colors: [Color(hex: "#FFF8E7"), Color(hex: "#F2DFB4")],
-                                            startPoint: .top,
-                                            endPoint: .bottom
-                                        )
-                                    )
-                                    .overlay(Circle().stroke(Color(hex: "#5A3825"), lineWidth: 2))
-                                FarmArtImage(name: "ui_recenter", size: 28)
-                            }
-                            .frame(width: 42, height: 42)
                         }
-                        .buttonStyle(CozyPressButtonStyle())
                     }
-                    .padding(.trailing, 12)
+                    .padding(.trailing, isRegularWidth ? 20 : 12)
                 }
 
                 if let selectedPlotId, let plot = state.world.plots[selectedPlotId] {
@@ -279,6 +306,7 @@ public struct MainFarmView: View {
                         },
                         onDismiss: onDismissSelection
                     )
+                    .frame(maxWidth: 480)
                     .padding(.horizontal)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 } else if let selectedPenId, let pen = state.world.pens[selectedPenId] {
@@ -301,11 +329,13 @@ public struct MainFarmView: View {
                         },
                         onDismiss: onDismissSelection
                     )
+                    .frame(maxWidth: 480)
                     .padding(.horizontal)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
 
                 cozyBottomHUD
+                    .frame(maxWidth: isRegularWidth ? 780 : .infinity)
             }
             .padding(.top, 6)
             .padding(.bottom, 4)
@@ -313,12 +343,16 @@ public struct MainFarmView: View {
             .animation(.spring(response: 0.3, dampingFraction: 0.8), value: selectedPenId)
             .animation(.easeInOut(duration: 0.22), value: toastMessage)
             .animation(.easeInOut(duration: 0.22), value: activeTool)
+            .animation(.easeInOut(duration: 0.25), value: state.player.ftueStep)
         }
         .onChange(of: storageOpenSignal) { _, newValue in
             if newValue > 0 { showStorage = true }
         }
         .onChange(of: marketOpenSignal) { _, newValue in
             if newValue > 0 { showMarket = true }
+        }
+        .onChange(of: settingsOpenSignal) { _, newValue in
+            if newValue > 0 { showSettings = true }
         }
         .sheet(isPresented: $showSeedShop) {
             SeedShopSheet(
@@ -376,6 +410,33 @@ public struct MainFarmView: View {
                     onDispatch(.upgradeStorage(bucket: bucket))
                 },
                 onClose: { showStorage = false }
+            )
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showInventory) {
+            InventorySheet(
+                state: state,
+                catalog: catalog,
+                onSelectPlantSeed: { cropId in
+                    showInventory = false
+                    onSelectTool(.plant(cropId: cropId))
+                },
+                onOpenSeedShop: {
+                    showInventory = false
+                    showSeedShop = true
+                },
+                onStartPlaceDecoration: { decoId in
+                    showInventory = false
+                    onSelectTool(.placeDecoration(decorationId: decoId))
+                },
+                onRemovePlacedDecoration: { instanceId in
+                    onDispatch(.removePlacedDecoration(instanceId: instanceId))
+                },
+                onOpenExpansionShop: {
+                    showInventory = false
+                    showExpansion = true
+                },
+                onClose: { showInventory = false }
             )
             .presentationDetents([.medium, .large])
         }
@@ -444,6 +505,23 @@ public struct MainFarmView: View {
             )
             .presentationDetents([.medium, .large])
         }
+        .sheet(isPresented: $showSettings) {
+            SettingsSheet(
+                state: state,
+                catalog: catalog,
+                preferences: preferences,
+                onRenameFarm: { newName in
+                    onDispatch(.renameFarm(newName))
+                },
+                onSetLanguage: { lang in
+                    onDispatch(.setLanguage(lang))
+                },
+                onSaveNow: onSaveNow,
+                onResetFarm: onResetFarm,
+                onClose: { showSettings = false }
+            )
+            .presentationDetents([.medium, .large])
+        }
         .sheet(isPresented: buildingSheetBinding) {
             if let buildingId = selectedBuildingId, let building = state.world.buildings[buildingId] {
                 ProductionBuildingSheet(
@@ -473,73 +551,106 @@ public struct MainFarmView: View {
         }
     }
 
+    private func compactCreamCircleButton(artName: String, action: @escaping () -> Void) -> some View {
+        Button {
+            CozyHaptics.lightTap()
+            CozyAudioService.shared.play(.tap)
+            action()
+        } label: {
+            ZStack {
+                Circle()
+                    .fill(Color(hex: "#B98B56"))
+                    .offset(y: 2.5)
+                Circle()
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(hex: "#FFF8E7"), Color(hex: "#F2DFB4")],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .overlay(Circle().stroke(Color(hex: "#5A3825"), lineWidth: 2))
+                FarmArtImage(name: artName, size: isRegularWidth ? 30 : 26)
+            }
+            .frame(width: isRegularWidth ? 46 : 42, height: isRegularWidth ? 46 : 42)
+        }
+        .buttonStyle(CozyPressButtonStyle())
+    }
+
     // MARK: - Top Cozy Golden-Hour HUD
 
     private var topHUD: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 8) {
-                ZStack {
-                    Circle()
-                        .fill(Color(hex: "#C47514"))
-                        .offset(y: 2)
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [Color(hex: "#FFE57F"), Color(hex: "#F5A623")],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                        .overlay(Circle().stroke(Color(hex: "#5A3825"), lineWidth: 2))
-                    Text("\(state.player.level)")
-                        .font(.system(size: 14, weight: .black, design: .rounded))
-                        .foregroundStyle(Color(hex: "#5A3825"))
-                }
-                .frame(width: 34, height: 34)
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(state.player.farmName)
-                        .font(.system(size: 11, weight: .heavy, design: .rounded))
-                        .foregroundStyle(Color(hex: "#5A3825"))
-                        .lineLimit(1)
-
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule()
-                                .fill(Color(hex: "#DFC89E"))
-                            Capsule()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [Color(hex: "#8CE063"), Color(hex: "#52AA3B")],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
+        HStack(spacing: isRegularWidth ? 12 : 8) {
+            Button {
+                CozyHaptics.lightTap()
+                CozyAudioService.shared.play(.tap)
+                showSettings = true
+            } label: {
+                HStack(spacing: 8) {
+                    ZStack {
+                        Circle()
+                            .fill(Color(hex: "#C47514"))
+                            .offset(y: 2)
+                        Circle()
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color(hex: "#FFE57F"), Color(hex: "#F5A623")],
+                                    startPoint: .top,
+                                    endPoint: .bottom
                                 )
-                                .frame(width: max(8, geo.size.width * xpFraction))
-                        }
-                    }
-                    .frame(width: 68, height: 8)
-                }
-            }
-            .padding(.leading, 6)
-            .padding(.trailing, 12)
-            .padding(.vertical, 5)
-            .background(
-                ZStack {
-                    Capsule()
-                        .fill(Color(hex: "#B98B56"))
-                        .offset(y: 2.5)
-                    Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [Color(hex: "#FFF9E8"), Color(hex: "#F5E4BE")],
-                                startPoint: .top,
-                                endPoint: .bottom
                             )
-                        )
-                        .overlay(Capsule().stroke(Color(hex: "#6B4326").opacity(0.75), lineWidth: 1.8))
+                            .overlay(Circle().stroke(Color(hex: "#5A3825"), lineWidth: 2))
+                        Text("\(state.player.level)")
+                            .font(.system(size: 14, weight: .black, design: .rounded))
+                            .foregroundStyle(Color(hex: "#5A3825"))
+                    }
+                    .frame(width: 34, height: 34)
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(state.player.farmName)
+                            .font(.system(size: 11, weight: .heavy, design: .rounded))
+                            .foregroundStyle(Color(hex: "#5A3825"))
+                            .lineLimit(1)
+
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(Color(hex: "#DFC89E"))
+                                Capsule()
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [Color(hex: "#8CE063"), Color(hex: "#52AA3B")],
+                                            startPoint: .top,
+                                            endPoint: .bottom
+                                        )
+                                    )
+                                    .frame(width: max(8, geo.size.width * xpFraction))
+                            }
+                        }
+                        .frame(width: isRegularWidth ? 96 : 68, height: 8)
+                    }
                 }
-            )
+                .padding(.leading, 6)
+                .padding(.trailing, 12)
+                .padding(.vertical, 5)
+                .background(
+                    ZStack {
+                        Capsule()
+                            .fill(Color(hex: "#B98B56"))
+                            .offset(y: 2.5)
+                        Capsule()
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color(hex: "#FFF9E8"), Color(hex: "#F5E4BE")],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                            .overlay(Capsule().stroke(Color(hex: "#6B4326").opacity(0.75), lineWidth: 1.8))
+                    }
+                )
+            }
+            .buttonStyle(CozyPressButtonStyle())
 
             Spacer()
 
@@ -548,6 +659,7 @@ public struct MainFarmView: View {
 
             Button {
                 CozyHaptics.lightTap()
+                CozyAudioService.shared.play(.tap)
                 onDispatch(.setLanguage(language == .vi ? .en : .vi))
             } label: {
                 ZStack {
@@ -571,24 +683,24 @@ public struct MainFarmView: View {
             }
             .buttonStyle(CozyPressButtonStyle())
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, isRegularWidth ? 20 : 12)
     }
 
     // MARK: - Bottom Cozy Game Bar
 
     private var cozyBottomHUD: some View {
-        HStack(alignment: .bottom, spacing: 8) {
+        HStack(alignment: .bottom, spacing: isRegularWidth ? 12 : 8) {
             GlossyHeroButton(
                 title: language == .vi ? "Hạt" : "Seeds",
                 artName: "ui_seed_pouch",
                 palette: .skyBlue,
-                size: 64
+                size: bottomHeroSize + 2
             ) {
                 showSeedShop = true
             }
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .bottom, spacing: 8) {
+                HStack(alignment: .bottom, spacing: isRegularWidth ? 12 : 8) {
                     WoodenPedestalItem(
                         artName: "ui_water_can",
                         countText: language == .vi ? "Tưới" : "Water",
@@ -632,7 +744,7 @@ public struct MainFarmView: View {
                 title: language == .vi ? "Thú" : "Animals",
                 artName: "ui_chick",
                 palette: .honeyAmber,
-                size: 62,
+                size: bottomHeroSize,
                 badgeCount: readyAnimalCount
             ) {
                 showAnimalShop = true
@@ -642,13 +754,13 @@ public struct MainFarmView: View {
                 title: language == .vi ? "Xưởng" : "Craft",
                 artName: "ui_craft",
                 palette: .honeyAmber,
-                size: 62,
+                size: bottomHeroSize,
                 badgeCount: readyProductionCount
             ) {
                 showFactoryDirectory = true
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, isRegularWidth ? 20 : 10)
         .padding(.bottom, 6)
     }
 
