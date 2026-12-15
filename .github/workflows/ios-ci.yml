@@ -71,9 +71,11 @@ jobs:
       - name: Build & Run Unit Tests (iOS Simulator)
         run: |
           set -o pipefail
+          rm -rf build/TestResults.xcresult
           if ! xcodebuild test \
             -project HappyFarm.xcodeproj \
             -scheme HappyFarm \
+            -resultBundlePath build/TestResults.xcresult \
             -destination "platform=iOS Simulator,id=$SIM_ID" 2>&1 | tee test.log; then
             echo ""
             echo "================ COMPILER / TEST ERRORS ================"
@@ -81,6 +83,23 @@ jobs:
             echo "========================================================"
             exit 1
           fi
+
+      - name: Export Visual QA Screenshots from XCResult
+        if: always()
+        run: |
+          mkdir -p build/qa-screenshots
+          if [ -d build/TestResults.xcresult ]; then
+            xcrun xcresulttool export attachments --path build/TestResults.xcresult --output-path build/qa-screenshots || true
+            ls -lh build/qa-screenshots || true
+          fi
+
+      - name: Upload Visual QA Screenshots Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HappyFarm-VisualQA-Screenshots
+          path: build/qa-screenshots
+          if-no-files-found: ignore
 
       - name: Build Unsigned iOS App & Package IPA (iPhone ARM64)
         run: |

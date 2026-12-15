@@ -42,16 +42,20 @@ public struct PlotInspectorCard: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            HStack(spacing: 8) {
+                if let cropId = plot.stage.cropId {
+                    FarmArtImage(name: FarmArtCatalog.cropSpriteName(cropId: cropId), size: 28)
+                } else {
+                    FarmArtImage(name: "plot_soil_dry", size: 28)
+                }
                 Text(headerTitle)
-                    .font(.subheadline.bold())
+                    .font(.system(size: 14, weight: .heavy, design: .rounded))
                     .foregroundStyle(CozyTheme.espressoOutline)
                 Spacer()
                 Button(action: onDismiss) {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.title3)
-                        .foregroundStyle(CozyTheme.espressoOutline.opacity(0.5))
+                    FarmArtImage(name: "ui_close", size: 24)
                 }
+                .buttonStyle(CozyPressButtonStyle())
             }
 
             switch plot.stage {
@@ -65,17 +69,24 @@ public struct PlotInspectorCard: View {
                             ? "\(cropName(cropId)) đã gieo. Tưới nước để cây bắt đầu lớn!"
                             : "\(cropName(cropId)) planted. Water it to start growing!"
                     )
-                    .font(.caption)
+                    .font(.system(size: 12, weight: .medium, design: .rounded))
                     .foregroundStyle(CozyTheme.espressoOutline.opacity(0.8))
                     Spacer()
-                    Button(action: onWater) {
-                        Label(language == .vi ? "Tưới nước" : "Water", systemImage: "drop.fill")
-                            .font(.caption.bold())
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 9)
-                            .background(CozyTheme.skyBlue)
-                            .foregroundStyle(.white)
-                            .clipShape(Capsule())
+                    Button {
+                        CozyHaptics.lightTap()
+                        onWater()
+                    } label: {
+                        HStack(spacing: 6) {
+                            FarmArtImage(name: "ui_water_can", size: 18)
+                            Text(language == .vi ? "Tưới nước" : "Water")
+                                .font(.system(size: 12, weight: .heavy, design: .rounded))
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background(CozyTheme.skyBlue)
+                        .foregroundStyle(.white)
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(CozyTheme.espressoOutline.opacity(0.6), lineWidth: 1.5))
                     }
                     .buttonStyle(CozyPressButtonStyle())
                 }
@@ -89,11 +100,12 @@ public struct PlotInspectorCard: View {
                     VStack(spacing: 8) {
                         HStack {
                             Text(cropName(cropId))
-                                .font(.caption.bold())
+                                .font(.system(size: 13, weight: .bold, design: .rounded))
                                 .foregroundStyle(CozyTheme.espressoOutline)
                             Spacer()
                             Text(DurationFormatter.countdown(seconds: snapshot.remainingSeconds))
-                                .font(.caption.monospacedDigit().bold())
+                                .font(.system(size: 13, weight: .heavy, design: .rounded))
+                                .monospacedDigit()
                                 .foregroundStyle(CozyTheme.leafGreen)
                         }
                         ProgressView(value: snapshot.progress)
@@ -101,21 +113,25 @@ public struct PlotInspectorCard: View {
 
                         HStack {
                             Spacer()
-                            Button(action: onSpeedUp) {
-                                HStack(spacing: 4) {
-                                    Image(systemName: gemCost == 0 ? "bolt.fill" : "diamond.fill")
+                            Button {
+                                CozyHaptics.lightTap()
+                                onSpeedUp()
+                            } label: {
+                                HStack(spacing: 5) {
+                                    FarmArtImage(name: gemCost == 0 ? "ui_speedup" : "ui_gem", size: 16)
                                     Text(
                                         gemCost == 0
-                                            ? (language == .vi ? "Thu hoạch ngay (Miễn phí!)" : "Finish Now (Free!)")
-                                            : (language == .vi ? "Tăng tốc (\(gemCost) 💎)" : "Speed Up (\(gemCost) 💎)")
+                                            ? (language == .vi ? "Xong ngay (Miễn phí!)" : "Finish Now (Free!)")
+                                            : (language == .vi ? "Tăng tốc (\(gemCost))" : "Speed Up (\(gemCost))")
                                     )
                                 }
-                                .font(.caption.bold())
+                                .font(.system(size: 12, weight: .heavy, design: .rounded))
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 8)
                                 .background(gemCost == 0 ? CozyTheme.leafGreen : CozyTheme.gemViolet)
                                 .foregroundStyle(.white)
                                 .clipShape(Capsule())
+                                .overlay(Capsule().stroke(CozyTheme.espressoOutline.opacity(0.6), lineWidth: 1.5))
                             }
                             .buttonStyle(CozyPressButtonStyle())
                         }
@@ -129,30 +145,37 @@ public struct PlotInspectorCard: View {
                             ? "\(cropName(cropId)) đã chín vàng!"
                             : "\(cropName(cropId)) is ready to harvest!"
                     )
-                    .font(.caption.bold())
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
                     .foregroundStyle(CozyTheme.leafGreen)
                     Spacer()
-                    Button(action: onHarvest) {
-                        Label(language == .vi ? "Thu hoạch" : "Harvest", systemImage: "scissors")
-                            .font(.caption.bold())
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 9)
-                            .background(CozyTheme.honeyAmber)
-                            .foregroundStyle(CozyTheme.espressoOutline)
-                            .clipShape(Capsule())
+                    Button {
+                        CozyHaptics.success()
+                        onHarvest()
+                    } label: {
+                        HStack(spacing: 6) {
+                            FarmArtImage(name: "ui_harvest_basket", size: 18)
+                            Text(language == .vi ? "Thu hoạch" : "Harvest")
+                                .font(.system(size: 12, weight: .heavy, design: .rounded))
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background(CozyTheme.honeyAmber)
+                        .foregroundStyle(CozyTheme.espressoOutline)
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(CozyTheme.espressoOutline.opacity(0.6), lineWidth: 1.5))
                     }
                     .buttonStyle(CozyPressButtonStyle())
                 }
             }
         }
         .padding(14)
-        .background(CozyTheme.vanillaCream.opacity(0.97))
-        .clipShape(RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusCard))
+        .background(Color(hex: "#FFF9E8").opacity(0.98))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusCard)
-                .stroke(CozyTheme.espressoOutline.opacity(0.25), lineWidth: 2)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(Color(hex: "#C99A5B"), lineWidth: 2.2)
         )
-        .shadow(color: CozyTheme.espressoOutline.opacity(0.15), radius: 8, y: 4)
+        .shadow(color: CozyTheme.espressoOutline.opacity(0.18), radius: 8, y: 4)
     }
 
     @ViewBuilder
@@ -163,19 +186,12 @@ public struct PlotInspectorCard: View {
         if ownedCrops.isEmpty {
             HStack {
                 Text(language == .vi ? "Hết hạt giống trong túi!" : "Out of seeds in your bag!")
-                    .font(.caption)
+                    .font(.system(size: 12, weight: .medium, design: .rounded))
                     .foregroundStyle(CozyTheme.espressoOutline.opacity(0.75))
                 Spacer()
-                Button(action: onOpenSeedShop) {
-                    Text(language == .vi ? "Mua hạt giống" : "Open Seed Shop")
-                        .font(.caption.bold())
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(CozyTheme.honeyAmber)
-                        .foregroundStyle(CozyTheme.espressoOutline)
-                        .clipShape(Capsule())
+                CozyGlossyActionButton(title: language == .vi ? "Mua hạt giống" : "Open Seed Shop", palette: .honeyAmber) {
+                    onOpenSeedShop()
                 }
-                .buttonStyle(CozyPressButtonStyle())
             }
         } else {
             ScrollView(.horizontal, showsIndicators: false) {

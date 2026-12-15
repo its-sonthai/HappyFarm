@@ -71,85 +71,67 @@ public struct PenInspectorCard: View {
                     Spacer()
                     if let rem = shortestRemaining {
                         Text(DurationFormatter.countdown(seconds: rem))
-                            .font(.caption.monospacedDigit().bold())
+                            .font(.system(size: 12, weight: .heavy, design: .rounded))
+                            .monospacedDigit()
                             .foregroundStyle(CozyTheme.leafGreen)
                     }
                     Button(action: onDismiss) {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.title3)
-                            .foregroundStyle(CozyTheme.espressoOutline.opacity(0.5))
+                        FarmArtImage(name: "ui_close", size: 24)
                     }
+                    .buttonStyle(CozyPressButtonStyle())
                 }
 
                 HStack(spacing: 8) {
                     if readyCount > 0 {
-                        Button(action: onCollectAll) {
-                            Label(
-                                language == .vi ? "Thu ×\(readyCount)" : "Collect ×\(readyCount)",
-                                systemImage: "sparkles"
-                            )
-                            .font(.caption.bold())
-                            .frame(maxWidth: .infinity, minHeight: 38)
-                            .background(CozyTheme.honeyAmber)
-                            .foregroundStyle(CozyTheme.espressoOutline)
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                        CozyGlossyActionButton(
+                            title: language == .vi ? "Thu ×\(readyCount)" : "Collect ×\(readyCount)",
+                            palette: .honeyAmber
+                        ) {
+                            CozyHaptics.success()
+                            onCollectAll()
                         }
-                        .buttonStyle(CozyPressButtonStyle())
                     }
 
                     if hungryCount > 0 {
-                        Button(action: onFeedAll) {
-                            Label(
-                                language == .vi ? "Cho ăn (\(hungryCount))" : "Feed (\(hungryCount))",
-                                systemImage: "leaf.fill"
-                            )
-                            .font(.caption.bold())
-                            .frame(maxWidth: .infinity, minHeight: 38)
-                            .background(feedOwned > 0 ? CozyTheme.leafGreen : CozyTheme.espressoOutline.opacity(0.14))
-                            .foregroundStyle(feedOwned > 0 ? .white : CozyTheme.espressoOutline.opacity(0.45))
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                        CozyGlossyActionButton(
+                            title: language == .vi ? "Cho ăn (\(hungryCount))" : "Feed (\(hungryCount))",
+                            palette: .leafGreen,
+                            enabled: feedOwned > 0
+                        ) {
+                            onFeedAll()
                         }
-                        .buttonStyle(CozyPressButtonStyle())
                     }
 
                     if pen.animals.count < capacity {
                         let canBuy = state.player.coins >= def.animalCost
-                        Button(action: onBuyAnimal) {
-                            Text("+\(def.name.text(for: language)) (\(def.animalCost))")
-                                .font(.caption.bold())
-                                .padding(.horizontal, 10)
-                                .frame(minHeight: 38)
-                                .background(canBuy ? CozyTheme.skyBlue : CozyTheme.espressoOutline.opacity(0.14))
-                                .foregroundStyle(canBuy ? .white : CozyTheme.espressoOutline.opacity(0.45))
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        CozyGlossyActionButton(
+                            title: "+\(def.name.text(for: language)) (\(def.animalCost))",
+                            palette: .skyBlue,
+                            enabled: canBuy
+                        ) {
+                            onBuyAnimal()
                         }
-                        .buttonStyle(CozyPressButtonStyle())
-                        .disabled(!canBuy)
                     } else if let nextTier = def.tierSpec(for: pen.tier + 1),
                               state.player.level >= nextTier.requiredLevel {
                         let canUpgrade = state.player.coins >= nextTier.upgradeCostCoins
-                        Button(action: onUpgradePen) {
-                            Text(language == .vi ? "Nâng cấp (\(nextTier.upgradeCostCoins))" : "Upgrade (\(nextTier.upgradeCostCoins))")
-                                .font(.caption.bold())
-                                .padding(.horizontal, 10)
-                                .frame(minHeight: 38)
-                                .background(canUpgrade ? CozyTheme.honeyAmber : CozyTheme.espressoOutline.opacity(0.14))
-                                .foregroundStyle(canUpgrade ? CozyTheme.espressoOutline : CozyTheme.espressoOutline.opacity(0.45))
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        CozyGlossyActionButton(
+                            title: language == .vi ? "Nâng cấp (\(nextTier.upgradeCostCoins))" : "Upgrade (\(nextTier.upgradeCostCoins))",
+                            palette: .honeyAmber,
+                            enabled: canUpgrade
+                        ) {
+                            onUpgradePen()
                         }
-                        .buttonStyle(CozyPressButtonStyle())
-                        .disabled(!canUpgrade)
                     }
                 }
             }
             .padding(14)
-            .background(CozyTheme.vanillaCream.opacity(0.97))
-            .clipShape(RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusCard))
+            .background(Color(hex: "#FFF9E8").opacity(0.98))
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusCard)
-                    .stroke(CozyTheme.espressoOutline.opacity(0.25), lineWidth: 2)
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(Color(hex: "#C99A5B"), lineWidth: 2.2)
             )
-            .shadow(color: CozyTheme.espressoOutline.opacity(0.15), radius: 8, y: 4)
+            .shadow(color: CozyTheme.espressoOutline.opacity(0.18), radius: 8, y: 4)
         }
     }
 }

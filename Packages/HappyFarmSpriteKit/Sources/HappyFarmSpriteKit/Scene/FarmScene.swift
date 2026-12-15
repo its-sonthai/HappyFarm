@@ -276,6 +276,14 @@ public final class FarmScene: SKScene {
                 onInteraction?(.tappedLandmark(.orderBoard))
                 return
             }
+            if storageBarnRect.contains(coord) {
+                onInteraction?(.tappedLandmark(.storageBarn))
+                return
+            }
+            if marketStallRect.contains(coord) {
+                onInteraction?(.tappedLandmark(.marketStall))
+                return
+            }
         }
 
         onInteraction?(.tappedTile(coord))
@@ -349,6 +357,8 @@ public final class FarmScene: SKScene {
                         floatingText: "+\(quantity)  +\(xpGained) XP"
                     )
                 }
+            case .itemSold(_, _, let coinsEarned):
+                FarmEffects.spawnCoinsBurst(in: fxLayer, at: cameraNode.position, coinsEarned: coinsEarned)
             case .leveledUp(let newLevel, _, _, _):
                 FarmEffects.spawnFloatingBanner(
                     in: fxLayer,
@@ -363,6 +373,9 @@ public final class FarmScene: SKScene {
     }
 
     // MARK: - Lush Painterly Meadow, Paths, Trees & Living Chibi Villagers
+
+    private let storageBarnRect = GridRect(x: 7, y: 11, width: 3, height: 3)
+    private let marketStallRect = GridRect(x: 8, y: 18, width: 2, height: 2)
 
     private func rebuildTerrainAndLandmarks(state: FarmState, catalog: GameCatalog) {
         terrainLayer.removeAllChildren()
@@ -422,6 +435,32 @@ public final class FarmScene: SKScene {
         )
         landmarkLayer.addChild(orderBoard)
 
+        // 4b. Storage Warehouse (Red Barn & Grain Silo) & Roadside Market Stall
+        let storageBarn = CozyArtworkFactory.makeStorageBarnNode()
+        storageBarn.position = worldCenter(for: storageBarnRect)
+        storageBarn.zPosition = projection.zPosition(
+            for: GridCoord(x: storageBarnRect.maxXExclusive - 1, y: storageBarnRect.maxYExclusive - 1),
+            layer: .cropOrEntity
+        )
+        landmarkLayer.addChild(storageBarn)
+
+        let marketStall = CozyArtworkFactory.makeMarketStallNode()
+        marketStall.position = worldCenter(for: marketStallRect)
+        marketStall.zPosition = projection.zPosition(
+            for: GridCoord(x: marketStallRect.maxXExclusive - 1, y: marketStallRect.maxYExclusive - 1),
+            layer: .cropOrEntity
+        )
+        landmarkLayer.addChild(marketStall)
+
+        // 4c. Serene Village Lily-Pad Pond beside the east meadow edge
+        let pondCoord = GridCoord(x: 22, y: 12)
+        if !WorldLayoutQueries.isTileUnlocked(pondCoord, state: state, catalog: catalog) {
+            let pond = CozyArtworkFactory.makePondNode()
+            pond.position = projection.gridToWorld(pondCoord)
+            pond.zPosition = projection.zPosition(for: pondCoord, layer: .groundOverlay, subOffset: 5)
+            landmarkLayer.addChild(pond)
+        }
+
         // 5. Living Chibi Villagers & Cozy Pets strolling along the sunlit paths!
         let characters: [(String, GridCoord, CGFloat, CGPoint)] = [
             ("char_girl", GridCoord(x: 13, y: 13), 50, CGPoint(x: 42, y: -22)),
@@ -440,19 +479,25 @@ public final class FarmScene: SKScene {
             landmarkLayer.addChild(charNode)
         }
 
-        // 6. Lush Framing Trees, Wishing Well & Wooden Fence Corners around the village perimeter
+        // 6. Lush Framing Trees, Wishing Well, Rocks, Berry Bushes, Wildflowers & Fences
         let decorativeProps: [(String, GridCoord, CGFloat)] = [
-            ("prop_oak_tree", GridCoord(x: 9, y: 9), 146),
+            ("prop_oak_tree", GridCoord(x: 9, y: 8), 146),
             ("prop_apple_tree", GridCoord(x: 14, y: 9), 138),
             ("prop_oak_tree", GridCoord(x: 19, y: 9), 142),
-            ("prop_apple_tree", GridCoord(x: 9, y: 15), 136),
+            ("prop_apple_tree", GridCoord(x: 8, y: 15), 136),
             ("prop_oak_tree", GridCoord(x: 9, y: 21), 148),
-            ("prop_apple_tree", GridCoord(x: 22, y: 14), 140),
+            ("prop_apple_tree", GridCoord(x: 22, y: 15), 140),
             ("prop_oak_tree", GridCoord(x: 22, y: 19), 144),
             ("prop_apple_tree", GridCoord(x: 16, y: 22), 136),
-            ("prop_wishing_well", GridCoord(x: 9, y: 12), 96),
-            ("prop_fence_flowers", GridCoord(x: 12, y: 9), 118),
-            ("prop_fence_flowers", GridCoord(x: 9, y: 17), 118)
+            ("prop_wishing_well", GridCoord(x: 11, y: 9), 94),
+            ("prop_fence_flowers", GridCoord(x: 16, y: 9), 118),
+            ("prop_fence_flowers", GridCoord(x: 11, y: 21), 118),
+            ("prop_berry_bush", GridCoord(x: 13, y: 9), 74),
+            ("prop_berry_bush", GridCoord(x: 21, y: 9), 70),
+            ("prop_rocks", GridCoord(x: 22, y: 10), 82),
+            ("prop_wildflowers", GridCoord(x: 18, y: 9), 72),
+            ("prop_wildflowers", GridCoord(x: 9, y: 16), 70),
+            ("prop_wildflowers", GridCoord(x: 19, y: 22), 74)
         ]
         for (propName, coord, width) in decorativeProps {
             // Skip placing framing trees inside zones the player has already unlocked for building

@@ -1,4 +1,5 @@
 import HappyFarmCore
+import HappyFarmSpriteKit
 import SwiftUI
 
 public struct ProductionBuildingSheet: View {
@@ -54,7 +55,7 @@ public struct ProductionBuildingSheet: View {
                 }
                 .padding()
             }
-            .background(CozyTheme.vanillaCream.ignoresSafeArea())
+            .background(Color(hex: "#FBF1D9").ignoresSafeArea())
             .navigationTitle(buildingDef?.name.text(for: language) ?? building.buildingId)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -70,47 +71,42 @@ public struct ProductionBuildingSheet: View {
         if !building.completedOutputs.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
+                    FarmArtImage(name: "ui_harvest_basket", size: 22)
                     Text(language == .vi ? "Thành phẩm sẵn sàng (\(building.completedOutputs.count))" : "Ready to Collect (\(building.completedOutputs.count))")
-                        .font(.subheadline.bold())
+                        .font(.system(size: 14, weight: .heavy, design: .rounded))
                         .foregroundStyle(CozyTheme.espressoOutline)
                     Spacer()
-                    Button {
+                    CozyGlossyActionButton(title: language == .vi ? "Nhặt 1 món" : "Collect Next", palette: .honeyAmber) {
                         CozyHaptics.success()
                         onCollect()
-                    } label: {
-                        Label(language == .vi ? "Nhặt 1 món" : "Collect Next", systemImage: "tray.and.arrow.down.fill")
-                            .font(.caption.bold())
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(CozyTheme.honeyAmber)
-                            .foregroundStyle(CozyTheme.espressoOutline)
-                            .clipShape(Capsule())
                     }
-                    .buttonStyle(CozyPressButtonStyle())
                 }
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(Array(building.completedOutputs.enumerated()), id: \.offset) { _, stack in
-                            let name = catalog.item(id: stack.itemId)?.name.text(for: language) ?? stack.itemId
-                            Text("\(name) ×\(stack.quantity)")
-                                .font(.caption.bold())
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .background(CozyTheme.leafGreen.opacity(0.18))
-                                .foregroundStyle(CozyTheme.espressoOutline)
-                                .clipShape(Capsule())
+                            let itemDef = catalog.item(id: stack.itemId)
+                            let name = itemDef?.name.text(for: language) ?? stack.itemId
+                            HStack(spacing: 5) {
+                                if let itemDef {
+                                    FarmArtImage(name: FarmArtCatalog.itemSpriteName(for: itemDef), size: 20)
+                                }
+                                Text("\(name) ×\(stack.quantity)")
+                                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                                    .foregroundStyle(CozyTheme.espressoOutline)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(CozyTheme.leafGreen.opacity(0.16))
+                            .clipShape(Capsule())
                         }
                     }
                 }
             }
             .padding(12)
-            .background(CozyTheme.warmCard)
-            .clipShape(RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusCard))
-            .overlay(
-                RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusCard)
-                    .stroke(CozyTheme.honeyAmber, lineWidth: 2)
-            )
+            .background(Color(hex: "#FFFBF0"))
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(CozyTheme.honeyAmber, lineWidth: 2.2))
         }
     }
 
@@ -120,12 +116,13 @@ public struct ProductionBuildingSheet: View {
 
         VStack(alignment: .leading, spacing: 10) {
             HStack {
+                FarmArtImage(name: FarmArtCatalog.buildingSpriteName(buildingId: building.buildingId), size: 30)
                 Text(
                     language == .vi
-                        ? "Hàng đợi sản xuất (\(building.queue.count)/\(maxSlots))"
-                        : "Production Queue (\(building.queue.count)/\(maxSlots))"
+                        ? "Hàng đợi (\(building.queue.count)/\(maxSlots))"
+                        : "Queue (\(building.queue.count)/\(maxSlots))"
                 )
-                .font(.subheadline.bold())
+                .font(.system(size: 14, weight: .heavy, design: .rounded))
                 .foregroundStyle(CozyTheme.espressoOutline)
                 Spacer()
 
@@ -137,13 +134,17 @@ public struct ProductionBuildingSheet: View {
                             CozyHaptics.lightTap()
                             onUnlockSlot()
                         } label: {
-                            Text("+ Slot (\(gemCost) 💎)")
-                                .font(.caption2.bold())
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .background(CozyTheme.gemViolet)
-                                .foregroundStyle(.white)
-                                .clipShape(Capsule())
+                            HStack(spacing: 4) {
+                                Text("+ Slot")
+                                FarmArtImage(name: "ui_gem", size: 14)
+                                Text("\(gemCost)")
+                            }
+                            .font(.system(size: 11, weight: .heavy, design: .rounded))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(state.player.gems >= gemCost ? CozyTheme.gemViolet : Color(hex: "#D4C5AA"))
+                            .foregroundStyle(.white)
+                            .clipShape(Capsule())
                         }
                         .buttonStyle(CozyPressButtonStyle())
                         .disabled(state.player.gems < gemCost)
@@ -160,18 +161,20 @@ public struct ProductionBuildingSheet: View {
                 )
 
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack {
+                    HStack(spacing: 6) {
+                        FarmArtImage(name: FarmArtCatalog.itemSpriteName(for: outItem), size: 22)
                         Text("\(outItem.name.text(for: language)) ×\(recipe.output.quantity)")
-                            .font(.caption.bold())
+                            .font(.system(size: 13, weight: .bold, design: .rounded))
                             .foregroundStyle(CozyTheme.espressoOutline)
                         Spacer()
                         if snapshot.isPausedForFullTray {
                             Text(language == .vi ? "Khay đầy — Hãy nhặt hàng!" : "Tray full — Collect output!")
-                                .font(.caption2.bold())
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
                                 .foregroundStyle(CozyTheme.softCoral)
                         } else {
                             Text(DurationFormatter.countdown(seconds: snapshot.remainingSeconds))
-                                .font(.caption.monospacedDigit().bold())
+                                .font(.system(size: 13, weight: .heavy, design: .rounded))
+                                .monospacedDigit()
                                 .foregroundStyle(CozyTheme.leafGreen)
                         }
                     }
@@ -186,14 +189,17 @@ public struct ProductionBuildingSheet: View {
                                 CozyHaptics.lightTap()
                                 onSpeedUp()
                             } label: {
-                                Text(
-                                    gemCost == 0
-                                        ? (language == .vi ? "Xong ngay (Miễn phí!)" : "Finish (Free!)")
-                                        : (language == .vi ? "Tăng tốc (\(gemCost) 💎)" : "Speed Up (\(gemCost) 💎)")
-                                )
-                                .font(.caption2.bold())
+                                HStack(spacing: 4) {
+                                    FarmArtImage(name: gemCost == 0 ? "ui_speedup" : "ui_gem", size: 15)
+                                    Text(
+                                        gemCost == 0
+                                            ? (language == .vi ? "Xong ngay (Miễn phí!)" : "Finish (Free!)")
+                                            : (language == .vi ? "Tăng tốc (\(gemCost))" : "Speed Up (\(gemCost))")
+                                    )
+                                }
+                                .font(.system(size: 11, weight: .heavy, design: .rounded))
                                 .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
+                                .padding(.vertical, 7)
                                 .background(gemCost == 0 ? CozyTheme.leafGreen : CozyTheme.gemViolet)
                                 .foregroundStyle(.white)
                                 .clipShape(Capsule())
@@ -209,22 +215,19 @@ public struct ProductionBuildingSheet: View {
                             ? "Đang chờ tiếp theo: \(building.queue.count - 1) món"
                             : "Waiting next in queue: \(building.queue.count - 1)"
                     )
-                    .font(.caption2)
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
                     .foregroundStyle(CozyTheme.espressoOutline.opacity(0.65))
                 }
             } else {
                 Text(language == .vi ? "Chọn công thức bên dưới để bắt đầu chế biến." : "Pick a recipe below to start crafting.")
-                    .font(.caption)
+                    .font(.system(size: 12, weight: .medium, design: .rounded))
                     .foregroundStyle(CozyTheme.espressoOutline.opacity(0.65))
             }
         }
         .padding(12)
-        .background(CozyTheme.warmCard)
-        .clipShape(RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusCard))
-        .overlay(
-            RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusCard)
-                .stroke(CozyTheme.espressoOutline.opacity(0.18), lineWidth: 1.5)
-        )
+        .background(Color(hex: "#FFFBF0"))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color(hex: "#D4B180"), lineWidth: 2))
     }
 
     @ViewBuilder
@@ -236,38 +239,29 @@ public struct ProductionBuildingSheet: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(language == .vi ? "Nâng cấp Bậc \(nextTier.level) (-\(speedReduction)% thời gian)" : "Upgrade to Lv \(nextTier.level) (-\(speedReduction)% craft time)")
-                        .font(.caption.bold())
+                        .font(.system(size: 12, weight: .heavy, design: .rounded))
                         .foregroundStyle(CozyTheme.espressoOutline)
                     Text(language == .vi ? "Yêu cầu Cấp \(nextTier.requiredLevel) • \(nextTier.upgradeCostCoins) Xu" : "Requires Lv \(nextTier.requiredLevel) • \(nextTier.upgradeCostCoins) Coins")
-                        .font(.caption2)
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
                         .foregroundStyle(CozyTheme.espressoOutline.opacity(0.65))
                 }
                 Spacer()
-                Button {
+                CozyGlossyActionButton(title: language == .vi ? "Nâng cấp" : "Upgrade", palette: .honeyAmber, enabled: canUpgrade) {
                     CozyHaptics.success()
                     onUpgrade()
-                } label: {
-                    Text(language == .vi ? "Nâng cấp" : "Upgrade")
-                        .font(.caption.bold())
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(canUpgrade ? CozyTheme.honeyAmber : CozyTheme.espressoOutline.opacity(0.12))
-                        .foregroundStyle(canUpgrade ? CozyTheme.espressoOutline : CozyTheme.espressoOutline.opacity(0.45))
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
-                .buttonStyle(CozyPressButtonStyle())
-                .disabled(!canUpgrade)
             }
             .padding(12)
-            .background(CozyTheme.warmCard)
-            .clipShape(RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusCard))
+            .background(Color(hex: "#FFFBF0"))
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color(hex: "#D4B180"), lineWidth: 1.8))
         }
     }
 
     private var recipesSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(language == .vi ? "Công thức chế biến" : "Recipes")
-                .font(.subheadline.bold())
+                .font(.system(size: 15, weight: .heavy, design: .rounded))
                 .foregroundStyle(CozyTheme.espressoOutline)
 
             ForEach(catalog.recipes(forBuilding: building.buildingId).sorted { $0.unlockLevel < $1.unlockLevel }) { recipe in
@@ -286,65 +280,73 @@ public struct ProductionBuildingSheet: View {
         let canCraft = isUnlocked && hasAllInputs && hasQueueRoom
 
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            HStack(spacing: 10) {
+                if let outItem {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Color(hex: "#F4E2BC"))
+                            .frame(width: 46, height: 46)
+                        FarmArtImage(name: FarmArtCatalog.itemSpriteName(for: outItem), size: 36)
+                            .opacity(isUnlocked ? 1.0 : 0.4)
+                    }
+                }
+
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(outItem?.name.text(for: language) ?? recipe.output.itemId) ×\(recipe.output.quantity)")
-                        .font(.subheadline.bold())
+                        .font(.system(size: 14, weight: .heavy, design: .rounded))
                         .foregroundStyle(CozyTheme.espressoOutline)
                     Text(
                         language == .vi
                             ? "\(DurationFormatter.shortLabel(seconds: duration, language: .vi)) • Bán \(outItem?.baseSellPrice ?? 0) Xu • +\(recipe.craftXP) XP"
                             : "\(DurationFormatter.shortLabel(seconds: duration, language: .en)) • Sell \(outItem?.baseSellPrice ?? 0) • +\(recipe.craftXP) XP"
                     )
-                    .font(.caption2)
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
                     .foregroundStyle(CozyTheme.espressoOutline.opacity(0.7))
                 }
                 Spacer()
 
                 if isUnlocked {
-                    Button {
-                        CozyHaptics.lightTap()
+                    CozyGlossyActionButton(title: language == .vi ? "Chế biến" : "Craft", palette: .leafGreen, enabled: canCraft) {
                         onEnqueue(recipe.id)
-                    } label: {
-                        Text(language == .vi ? "Chế biến" : "Craft")
-                            .font(.caption.bold())
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 9)
-                            .background(canCraft ? CozyTheme.leafGreen : CozyTheme.espressoOutline.opacity(0.12))
-                            .foregroundStyle(canCraft ? .white : CozyTheme.espressoOutline.opacity(0.45))
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
                     }
-                    .buttonStyle(CozyPressButtonStyle())
-                    .disabled(!canCraft)
                 } else {
-                    Label("Lv \(recipe.unlockLevel)", systemImage: "lock.fill")
-                        .font(.caption.bold())
-                        .foregroundStyle(CozyTheme.espressoOutline.opacity(0.55))
+                    HStack(spacing: 4) {
+                        FarmArtImage(name: "ui_lock", size: 15)
+                        Text("Lv \(recipe.unlockLevel)")
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                    }
+                    .foregroundStyle(CozyTheme.espressoOutline.opacity(0.6))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color(hex: "#EADBC0"))
+                    .clipShape(Capsule())
                 }
             }
 
-            // Ingredient requirements chips
             HStack(spacing: 6) {
                 ForEach(recipe.inputs, id: \.itemId) { input in
                     let have = state.storage.quantity(of: input.itemId)
                     let ok = have >= input.quantity
-                    let name = catalog.item(id: input.itemId)?.name.text(for: language) ?? input.itemId
-                    Text("\(name) \(have)/\(input.quantity)")
-                        .font(.caption2.bold())
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(ok ? CozyTheme.leafGreen.opacity(0.16) : CozyTheme.softCoral.opacity(0.16))
-                        .foregroundStyle(ok ? CozyTheme.leafGreen : CozyTheme.softCoral)
-                        .clipShape(Capsule())
+                    let itemDef = catalog.item(id: input.itemId)
+                    let name = itemDef?.name.text(for: language) ?? input.itemId
+                    HStack(spacing: 4) {
+                        if let itemDef {
+                            FarmArtImage(name: FarmArtCatalog.itemSpriteName(for: itemDef), size: 15)
+                        }
+                        Text("\(name) \(have)/\(input.quantity)")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(ok ? CozyTheme.leafGreen.opacity(0.16) : CozyTheme.softCoral.opacity(0.16))
+                    .foregroundStyle(ok ? CozyTheme.leafGreen : CozyTheme.softCoral)
+                    .clipShape(Capsule())
                 }
             }
         }
         .padding(12)
-        .background(CozyTheme.warmCard)
-        .clipShape(RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusCard))
-        .overlay(
-            RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusCard)
-                .stroke(CozyTheme.espressoOutline.opacity(0.16), lineWidth: 1.5)
-        )
+        .background(Color(hex: "#FFFBF0"))
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color(hex: "#D4B180"), lineWidth: 1.8))
     }
 }

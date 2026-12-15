@@ -94,13 +94,16 @@ public struct FactoryDirectorySheet: View {
             Spacer()
 
             if !isUnlocked {
-                Label("Lv \(building.unlockLevel)", systemImage: "lock.fill")
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                    .foregroundStyle(CozyTheme.espressoOutline.opacity(0.6))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .background(Color(hex: "#EADBC0"))
-                    .clipShape(Capsule())
+                HStack(spacing: 4) {
+                    FarmArtImage(name: "ui_lock", size: 15)
+                    Text("Lv \(building.unlockLevel)")
+                }
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundStyle(CozyTheme.espressoOutline.opacity(0.6))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(Color(hex: "#EADBC0"))
+                .clipShape(Capsule())
             } else if let instance = builtInstance {
                 CozyGlossyActionButton(title: language == .vi ? "Mở xưởng" : "Open", palette: .leafGreen) {
                     onOpenBuilding(instance.id)

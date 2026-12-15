@@ -108,10 +108,10 @@ public struct AnimalShopSheet: View {
             }
 
             if !isUnlocked {
-                Label(
-                    language == .vi ? "Mở khóa ở Cấp \(animal.unlockLevel)" : "Unlocks at Level \(animal.unlockLevel)",
-                    systemImage: "lock.fill"
-                )
+                HStack(spacing: 5) {
+                    FarmArtImage(name: "ui_lock", size: 16)
+                    Text(language == .vi ? "Mở khóa ở Cấp \(animal.unlockLevel)" : "Unlocks at Level \(animal.unlockLevel)")
+                }
                 .font(.system(size: 12, weight: .bold, design: .rounded))
                 .foregroundStyle(CozyTheme.espressoOutline.opacity(0.6))
             } else if let pen = builtPen {

@@ -69,20 +69,19 @@ public struct CozyToastBanner: View {
 
     public var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: isError ? "exclamationmark.triangle.fill" : "sparkles")
-                .foregroundStyle(isError ? CozyTheme.softCoral : CozyTheme.honeyAmber)
+            FarmArtImage(name: isError ? "ui_close" : "fx_sparkle", size: 20)
             Text(message)
-                .font(.subheadline.weight(.semibold))
+                .font(.system(size: 13, weight: .bold, design: .rounded))
                 .foregroundStyle(CozyTheme.espressoOutline)
                 .multilineTextAlignment(.center)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(CozyTheme.vanillaCream.opacity(0.97))
+        .background(Color(hex: "#FFF9E8").opacity(0.98))
         .clipShape(Capsule())
         .overlay(
-            Capsule().stroke(isError ? CozyTheme.softCoral : CozyTheme.honeyAmber, lineWidth: 2)
+            Capsule().stroke(isError ? CozyTheme.softCoral : CozyTheme.honeyAmber, lineWidth: 2.2)
         )
-        .shadow(color: CozyTheme.espressoOutline.opacity(0.18), radius: 6, y: 3)
+        .shadow(color: CozyTheme.espressoOutline.opacity(0.2), radius: 6, y: 3)
     }
 }

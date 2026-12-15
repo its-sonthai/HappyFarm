@@ -22,10 +22,9 @@ enum CozyArtworkFactory {
         if let texture = FarmArtCatalog.texture(named: name) {
             let texSize = texture.size()
             let aspect = texSize.width > 0 ? texSize.height / texSize.width : 1.0
-            let node = SKSpriteNode(texture: texture, size: CGSize(width: targetWidth, height: targetWidth * aspect))
-            return node
+            return SKSpriteNode(texture: texture, size: CGSize(width: targetWidth, height: targetWidth * aspect))
         }
-        return SKSpriteNode(color: SKColor(happyFarmHex: "#E8B949"), size: CGSize(width: targetWidth * 0.5, height: targetWidth * 0.5))
+        return SKSpriteNode(color: .clear, size: CGSize(width: targetWidth, height: targetWidth))
     }
 
     static func makeSoftShadow(width: CGFloat, height: CGFloat, alpha: CGFloat = 0.24) -> SKShapeNode {
@@ -35,26 +34,14 @@ enum CozyArtworkFactory {
         return shadow
     }
 
+    /// Hand-painted sandstone & cobblestone isometric footpath tile (zero SKShapeNode geometry).
     static func makeSunlitPathTile(projection: IsometricProjection) -> SKNode {
-        let container = SKNode()
-        let outer = SKShapeNode(path: makeDiamondPath(projection: projection, scale: 0.94))
-        outer.fillColor = SKColor(happyFarmHex: "#F0D596", alpha: 0.88)
-        outer.strokeColor = SKColor(happyFarmHex: "#DEC07C", alpha: 0.6)
-        outer.lineWidth = 1.2
-        container.addChild(outer)
-
-        let stone = SKShapeNode(path: makeDiamondPath(projection: projection, scale: 0.62))
-        stone.fillColor = SKColor(happyFarmHex: "#F7E2AE", alpha: 0.55)
-        stone.strokeColor = .clear
-        stone.position = CGPoint(x: -3, y: 2)
-        container.addChild(stone)
-
-        return container
+        makeSprite(named: "path_cobble_tile", targetWidth: projection.tileWidth * 1.12)
     }
 
     static func makeFarmhouseNode() -> SKNode {
         let root = SKNode()
-        let shadow = makeSoftShadow(width: 225, height: 110, alpha: 0.28)
+        let shadow = makeSoftShadow(width: 228, height: 112, alpha: 0.28)
         shadow.position = CGPoint(x: 4, y: -52)
         root.addChild(shadow)
 
@@ -63,10 +50,8 @@ enum CozyArtworkFactory {
         house.position = CGPoint(x: 0, y: -36)
         root.addChild(house)
 
-        // Zero-allocation gentle chimney smoke puff
-        let puff = SKShapeNode(circleOfRadius: 6)
-        puff.fillColor = SKColor(happyFarmHex: "#FFFDF7", alpha: 0.78)
-        puff.strokeColor = .clear
+        // Illustrated hand-painted chimney smoke puff cycling smoothly
+        let puff = makeSprite(named: "fx_puff", targetWidth: 20)
         puff.position = CGPoint(x: -66, y: 140)
         puff.alpha = 0
         root.addChild(puff)
@@ -75,12 +60,12 @@ enum CozyArtworkFactory {
             SKAction.sequence([
                 SKAction.group([
                     SKAction.move(to: CGPoint(x: -66, y: 140), duration: 0),
-                    SKAction.scale(to: 0.65, duration: 0),
-                    SKAction.fadeAlpha(to: 0.72, duration: 0.25)
+                    SKAction.scale(to: 0.55, duration: 0),
+                    SKAction.fadeAlpha(to: 0.78, duration: 0.25)
                 ]),
                 SKAction.group([
-                    SKAction.moveBy(x: 16, y: 42, duration: 2.3),
-                    SKAction.scale(to: 2.2, duration: 2.3),
+                    SKAction.moveBy(x: 18, y: 44, duration: 2.3),
+                    SKAction.scale(to: 1.9, duration: 2.3),
                     SKAction.fadeOut(withDuration: 2.3)
                 ]),
                 SKAction.wait(forDuration: 0.8)
@@ -93,21 +78,71 @@ enum CozyArtworkFactory {
 
     static func makeOrderBoardNode() -> SKNode {
         let root = SKNode()
-        let roadPad = SKShapeNode(ellipseOf: CGSize(width: 215, height: 102))
-        roadPad.fillColor = SKColor(happyFarmHex: "#E3C184", alpha: 0.82)
-        roadPad.strokeColor = SKColor(happyFarmHex: "#C7A266", alpha: 0.55)
-        roadPad.lineWidth = 2.0
-        roadPad.position = CGPoint(x: 0, y: -22)
-        root.addChild(roadPad)
+        let roadUnder = makeSprite(named: "path_cobble_tile", targetWidth: 220)
+        roadUnder.position = CGPoint(x: 0, y: -24)
+        root.addChild(roadUnder)
 
         let shadow = makeSoftShadow(width: 184, height: 84, alpha: 0.24)
         shadow.position = CGPoint(x: 2, y: -28)
         root.addChild(shadow)
 
-        let truckAndBoard = makeSprite(named: "landmark_order_truck", targetWidth: 210)
+        let truckAndBoard = makeSprite(named: "landmark_order_truck", targetWidth: 212)
         truckAndBoard.anchorPoint = CGPoint(x: 0.5, y: 0.25)
         truckAndBoard.position = CGPoint(x: 0, y: -20)
         root.addChild(truckAndBoard)
+
+        return root
+    }
+
+    static func makeStorageBarnNode() -> SKNode {
+        let root = SKNode()
+        let shadow = makeSoftShadow(width: 196, height: 92, alpha: 0.26)
+        shadow.position = CGPoint(x: 4, y: -26)
+        root.addChild(shadow)
+
+        let barn = makeSprite(named: "landmark_storage_barn", targetWidth: 210)
+        barn.anchorPoint = CGPoint(x: 0.5, y: 0.22)
+        barn.position = CGPoint(x: 0, y: -18)
+        root.addChild(barn)
+
+        return root
+    }
+
+    static func makeMarketStallNode() -> SKNode {
+        let root = SKNode()
+        let shadow = makeSoftShadow(width: 168, height: 78, alpha: 0.26)
+        shadow.position = CGPoint(x: 2, y: -20)
+        root.addChild(shadow)
+
+        let stall = makeSprite(named: "landmark_market_stall", targetWidth: 182)
+        stall.anchorPoint = CGPoint(x: 0.5, y: 0.22)
+        stall.position = CGPoint(x: 0, y: -14)
+        root.addChild(stall)
+
+        return root
+    }
+
+    static func makePondNode() -> SKNode {
+        let root = SKNode()
+        let pond = makeSprite(named: "prop_pond", targetWidth: 224)
+        root.addChild(pond)
+
+        // Subtle sunlit water shimmer sparkles
+        for (idx, pt) in [CGPoint(x: -26, y: 6), CGPoint(x: 28, y: -10)].enumerated() {
+            let glint = makeSprite(named: "fx_sparkle", targetWidth: 14)
+            glint.position = pt
+            glint.alpha = 0.25
+            let shimmer = SKAction.repeatForever(
+                SKAction.sequence([
+                    SKAction.wait(forDuration: Double(idx) * 0.9),
+                    SKAction.group([SKAction.fadeAlpha(to: 0.85, duration: 0.65), SKAction.scale(to: 1.15, duration: 0.65)]),
+                    SKAction.group([SKAction.fadeAlpha(to: 0.15, duration: 0.85), SKAction.scale(to: 0.75, duration: 0.85)]),
+                    SKAction.wait(forDuration: 1.1)
+                ])
+            )
+            glint.run(shimmer)
+            root.addChild(glint)
+        }
 
         return root
     }
@@ -122,15 +157,15 @@ enum CozyArtworkFactory {
         sprite.anchorPoint = CGPoint(x: 0.5, y: anchorY)
         root.addChild(sprite)
 
-        // Subtle wind rustle for trees
-        if name.contains("tree") {
+        if name.contains("tree") || name.contains("bush") {
+            let phaseDelay = Double((Int(targetWidth) % 7)) * 0.2
             let sway = SKAction.repeatForever(
                 SKAction.sequence([
-                    SKAction.rotate(toAngle: 0.018, duration: 1.8),
-                    SKAction.rotate(toAngle: -0.018, duration: 1.8)
+                    SKAction.rotate(toAngle: 0.018, duration: 1.85),
+                    SKAction.rotate(toAngle: -0.018, duration: 1.85)
                 ])
             )
-            sprite.run(sway)
+            sprite.run(SKAction.sequence([SKAction.wait(forDuration: phaseDelay), sway]))
         }
 
         return root
@@ -151,7 +186,6 @@ enum CozyArtworkFactory {
         sprite.anchorPoint = CGPoint(x: 0.5, y: 0.12)
         root.addChild(sprite)
 
-        // Cute gentle hop-idle animation
         let hop = SKAction.repeatForever(
             SKAction.sequence([
                 SKAction.moveBy(x: 0, y: 4.5, duration: 0.32),
@@ -162,6 +196,9 @@ enum CozyArtworkFactory {
         sprite.run(hop)
 
         if patrolOffset != .zero {
+            let facingOut: CGFloat = patrolOffset.x < 0 ? 1.0 : -1.0
+            let facingBack: CGFloat = -facingOut
+
             let stroll = SKAction.repeatForever(
                 SKAction.sequence([
                     SKAction.moveBy(x: patrolOffset.x, y: patrolOffset.y, duration: 3.4),
@@ -170,33 +207,39 @@ enum CozyArtworkFactory {
                     SKAction.wait(forDuration: 2.0)
                 ])
             )
+            let flipSync = SKAction.repeatForever(
+                SKAction.sequence([
+                    SKAction.scaleX(to: facingOut, duration: 0.05),
+                    SKAction.wait(forDuration: 5.15),
+                    SKAction.scaleX(to: facingBack, duration: 0.05),
+                    SKAction.wait(forDuration: 5.35)
+                ])
+            )
             root.run(stroll)
+            sprite.run(flipSync)
         }
 
         return root
     }
 
+    /// Illustrated wooden signpost with painted padlock icon (ZERO emoji, ZERO SKShapeNode box).
     static func makeLockedZoneSign(zone: LandZoneDefinition, language: AppLanguage) -> SKNode {
         let root = SKNode()
 
-        // Soft warm wooden signpost card
-        let shadow = SKShapeNode(rectOf: CGSize(width: 140, height: 38), cornerRadius: 15)
-        shadow.fillColor = SKColor(happyFarmHex: "#5C3D2E", alpha: 0.4)
-        shadow.strokeColor = .clear
-        shadow.position = CGPoint(x: 0, y: -4)
-        root.addChild(shadow)
+        let board = makeSprite(named: "prop_locked_sign", targetWidth: 158)
+        root.addChild(board)
 
-        let pill = SKShapeNode(rectOf: CGSize(width: 140, height: 36), cornerRadius: 14)
-        pill.fillColor = SKColor(happyFarmHex: "#FFF5DC", alpha: 0.96)
-        pill.strokeColor = SKColor(happyFarmHex: "#8C5A34")
-        pill.lineWidth = 2.4
-        root.addChild(pill)
+        let lockIcon = makeSprite(named: "ui_lock", targetWidth: 20)
+        lockIcon.position = CGPoint(x: -54, y: 12)
+        root.addChild(lockIcon)
 
         let label = SKLabelNode(fontNamed: "AvenirNext-Heavy")
-        label.fontSize = 11.5
+        label.fontSize = 11
         label.fontColor = SKColor(happyFarmHex: "#5C3D2E")
         label.verticalAlignmentMode = .center
-        label.text = "🔒 Lv \(zone.unlockLevel) • \(zone.name.text(for: language))"
+        label.horizontalAlignmentMode = .left
+        label.position = CGPoint(x: -38, y: 12)
+        label.text = "Lv \(zone.unlockLevel) • \(zone.name.text(for: language))"
         root.addChild(label)
 
         return root
@@ -206,7 +249,6 @@ enum CozyArtworkFactory {
         let overlay = SKNode()
         overlay.zPosition = 90_000
 
-        // Soft warm sunlit corner bloom (top-left golden hour atmosphere)
         let bloom = SKShapeNode(circleOfRadius: max(size.width, size.height) * 0.72)
         bloom.fillColor = SKColor(happyFarmHex: "#FFE29A", alpha: 0.14)
         bloom.strokeColor = .clear

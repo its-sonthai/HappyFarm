@@ -32,6 +32,8 @@ public enum FarmInteractionTool: Equatable, Hashable, Sendable {
 public enum VillageLandmark: Equatable, Hashable, Sendable {
     case farmhouse
     case orderBoard
+    case storageBarn
+    case marketStall
 }
 
 public enum SceneInteractionEvent: Equatable, Sendable {

@@ -23,6 +23,7 @@ public final class GameStore {
     public var selectedPlotId: UUID?
     public var selectedPenId: UUID?
     public var selectedBuildingId: UUID?
+    public private(set) var storageOpenSignal: Int = 0
 
     public private(set) var toastMessage: String?
     public private(set) var toastIsError: Bool = false
@@ -154,6 +155,9 @@ public final class GameStore {
                     lang == .vi ? "Bảng Đơn Hàng Làng — Sẵn sàng đón dân làng!" : "Village Order Board — Welcome to \(state.player.farmName)!",
                     isError: false
                 )
+            case .storageBarn, .marketStall:
+                CozyHaptics.lightTap()
+                storageOpenSignal += 1
             }
         }
     }
@@ -260,8 +264,8 @@ public final class GameStore {
                 CozyHaptics.success()
                 let plotBonus = plots > 0 ? (lang == .vi ? ", +\(plots) Ô Đất" : ", +\(plots) Plots") : ""
                 let msg = lang == .vi
-                    ? "Lên Cấp \(newLevel)! +\(coins) Xu, +\(gems) 💎\(plotBonus)"
-                    : "Level \(newLevel)! +\(coins) Coins, +\(gems) 💎\(plotBonus)"
+                    ? "Lên Cấp \(newLevel)! +\(coins) Xu, +\(gems) Kim Cương\(plotBonus)"
+                    : "Level \(newLevel)! +\(coins) Coins, +\(gems) Gems\(plotBonus)"
                 showToast(msg, isError: false)
             default:
                 break

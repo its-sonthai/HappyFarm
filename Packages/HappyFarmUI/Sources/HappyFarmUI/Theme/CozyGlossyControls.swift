@@ -18,11 +18,7 @@ public struct FarmArtImage: View {
                 .scaledToFit()
                 .frame(width: size, height: size)
         } else {
-            Image(systemName: "leaf.fill")
-                .resizable()
-                .scaledToFit()
-                .frame(width: size * 0.65, height: size * 0.65)
-                .foregroundStyle(CozyTheme.leafGreen)
+            Color.clear.frame(width: size, height: size)
         }
     }
 }

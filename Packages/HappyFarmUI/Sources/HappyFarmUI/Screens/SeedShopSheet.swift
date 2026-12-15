@@ -104,10 +104,10 @@ public struct SeedShopSheet: View {
                     }
                 }
             } else {
-                Label(
-                    language == .vi ? "Cấp \(crop.unlockLevel)" : "Lv \(crop.unlockLevel)",
-                    systemImage: "lock.fill"
-                )
+                HStack(spacing: 4) {
+                    FarmArtImage(name: "ui_lock", size: 16)
+                    Text(language == .vi ? "Cấp \(crop.unlockLevel)" : "Lv \(crop.unlockLevel)")
+                }
                 .font(.system(size: 12, weight: .bold, design: .rounded))
                 .foregroundStyle(CozyTheme.espressoOutline.opacity(0.65))
                 .padding(.horizontal, 10)

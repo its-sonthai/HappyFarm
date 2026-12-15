@@ -11,6 +11,7 @@ public struct MainFarmView: View {
     public let selectedPlotId: UUID?
     public let selectedPenId: UUID?
     public let selectedBuildingId: UUID?
+    public let storageOpenSignal: Int
     public let toastMessage: String?
     public let toastIsError: Bool
 
@@ -34,6 +35,7 @@ public struct MainFarmView: View {
         selectedPlotId: UUID?,
         selectedPenId: UUID?,
         selectedBuildingId: UUID?,
+        storageOpenSignal: Int = 0,
         toastMessage: String?,
         toastIsError: Bool,
         onSelectTool: @escaping (FarmInteractionTool) -> Void,
@@ -50,6 +52,7 @@ public struct MainFarmView: View {
         self.selectedPlotId = selectedPlotId
         self.selectedPenId = selectedPenId
         self.selectedBuildingId = selectedBuildingId
+        self.storageOpenSignal = storageOpenSignal
         self.toastMessage = toastMessage
         self.toastIsError = toastIsError
         self.onSelectTool = onSelectTool
@@ -162,9 +165,7 @@ public struct MainFarmView: View {
                                         )
                                     )
                                     .overlay(Circle().stroke(Color(hex: "#5A3825"), lineWidth: 2))
-                                Image(systemName: "scope")
-                                    .font(.system(size: 16, weight: .bold))
-                                    .foregroundStyle(Color(hex: "#5A3825"))
+                                FarmArtImage(name: "ui_recenter", size: 28)
                             }
                             .frame(width: 42, height: 42)
                         }
@@ -230,6 +231,11 @@ public struct MainFarmView: View {
             .animation(.spring(response: 0.3, dampingFraction: 0.8), value: selectedPenId)
             .animation(.easeInOut(duration: 0.22), value: toastMessage)
             .animation(.easeInOut(duration: 0.22), value: activeTool)
+        }
+        .onChange(of: storageOpenSignal) { _, newValue in
+            if newValue > 0 {
+                showStorage = true
+            }
         }
         .sheet(isPresented: $showSeedShop) {
             SeedShopSheet(
@@ -501,8 +507,7 @@ public struct MainFarmView: View {
 
     private var placementBanner: some View {
         HStack(spacing: 10) {
-            Image(systemName: "hammer.fill")
-                .foregroundStyle(CozyTheme.honeyAmber)
+            FarmArtImage(name: "ui_hammer", size: 20)
             Text(placementHintText)
                 .font(.system(size: 12, weight: .bold, design: .rounded))
                 .foregroundStyle(CozyTheme.espressoOutline)

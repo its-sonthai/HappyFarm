@@ -47,18 +47,7 @@ public struct StorageSheet: View {
     }
 
     private func artName(for item: ItemDefinition) -> String {
-        switch item.category {
-        case .crop:
-            return item.id
-        case .feed:
-            return "ui_seed_pouch"
-        case .animalProduct:
-            return "ui_chick"
-        case .processedGood:
-            return "ui_craft"
-        case .seed:
-            return "ui_seed_pouch"
-        }
+        FarmArtCatalog.itemSpriteName(for: item)
     }
 
     public var body: some View {
