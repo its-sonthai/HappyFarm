@@ -77,13 +77,13 @@ public enum OfflineSimulator {
 
     private static func countReadyAnimals(in state: FarmState) -> Int {
         state.world.pens.values.reduce(into: 0) { total, pen in
-            total + pen.animals.filter { $0.status == .readyToCollect }.count
+            total += pen.animals.filter { $0.status == .readyToCollect }.count
         }
     }
 
     private static func countCompletedFactoryItems(in state: FarmState) -> Int {
         state.world.buildings.values.reduce(into: 0) { total, building in
-            total + building.completedOutputs.reduce(0) { $0 + $1.quantity }
+            total += building.completedOutputs.reduce(0) { $0 + $1.quantity }
         }
     }
 }

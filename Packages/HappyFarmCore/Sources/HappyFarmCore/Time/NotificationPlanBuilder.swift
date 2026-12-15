@@ -28,13 +28,16 @@ public enum NotificationPlanBuilder {
         catalog: GameCatalog,
         now: Date
     ) -> [PlannedNotification] {
-        let lang = state.player.language
+        var simulated = state
+        GameEngine.tick(state: &simulated, catalog: catalog, now: now)
+
+        let lang = simulated.player.language
         var plans: [PlannedNotification] = []
 
         // 1. Crop batch completion (fires when the slowest growing crop finishes so player harvests in one visit)
         var maxCropRemaining: TimeInterval = 0
         var growingCropCount = 0
-        for plot in state.world.plots.values {
+        for plot in simulated.world.plots.values {
             if case .growing = plot.stage,
                let snap = FarmingEngine.growthSnapshot(for: plot, catalog: catalog, at: now),
                snap.remainingSeconds > 0 {
@@ -48,8 +51,8 @@ public enum NotificationPlanBuilder {
                     identifier: cropIdentifier,
                     title: lang == .vi ? "Mùa màng đã chín vàng!" : "Your Crops Are Ready!",
                     body: lang == .vi
-                        ? "\(growingCropCount) ô ruộng tại \(state.player.farmName) đã sẵn sàng thu hoạch."
-                        : "\(growingCropCount) fields at \(state.player.farmName) are ripe and ready to harvest.",
+                        ? "\(growingCropCount) ô ruộng tại \(simulated.player.farmName) đã sẵn sàng thu hoạch."
+                        : "\(growingCropCount) fields at \(simulated.player.farmName) are ripe and ready to harvest.",
                     delaySeconds: maxCropRemaining
                 )
             )
@@ -57,14 +60,14 @@ public enum NotificationPlanBuilder {
 
         // 2. Animal products ready
         var earliestAnimalRemaining: TimeInterval?
-        for pen in state.world.pens.values {
+        for pen in simulated.world.pens.values {
             for animal in pen.animals {
                 if case .producing = animal.status,
                    let snap = AnimalEngine.snapshot(
                        for: animal,
                        pen: pen,
                        catalog: catalog,
-                       perks: state.player.unlockedPerks,
+                       perks: simulated.player.unlockedPerks,
                        at: now
                    ),
                    snap.remainingSeconds >= minimumLeadSeconds {
@@ -88,7 +91,7 @@ public enum NotificationPlanBuilder {
         // 3. Factory production completion (earliest full queue completion across active factories)
         var earliestFactoryRemaining: TimeInterval?
         var readyBuildingName: String?
-        for building in state.world.buildings.values {
+        for building in simulated.world.buildings.values {
             guard let def = catalog.building(id: building.buildingId),
                   let activeSnap = ProductionEngine.activeJobSnapshot(for: building, catalog: catalog, at: now),
                   !activeSnap.isPausedForFullTray else { continue }

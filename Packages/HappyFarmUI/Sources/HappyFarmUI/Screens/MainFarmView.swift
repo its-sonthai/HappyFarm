@@ -123,12 +123,12 @@ public struct MainFarmView: View {
     }
 
     private var readyProductionCount: Int {
-        state.world.buildings.values.reduce(into: 0) { $0 + $1.completedOutputs.count }
+        state.world.buildings.values.reduce(into: 0) { $0 += $1.completedOutputs.count }
     }
 
     private var readyAnimalCount: Int {
         state.world.pens.values.reduce(into: 0) { total, pen in
-            total + pen.animals.filter { $0.status == .readyToCollect }.count
+            total += pen.animals.filter { $0.status == .readyToCollect }.count
         }
     }
 
