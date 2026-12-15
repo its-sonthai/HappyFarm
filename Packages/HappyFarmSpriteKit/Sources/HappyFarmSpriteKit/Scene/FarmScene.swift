@@ -16,11 +16,18 @@ public final class FarmScene: SKScene {
     private let landmarkLayer = SKNode()
     private let placementHighlightLayer = SKNode()
     private let plotLayer = SKNode()
+    private let structureLayer = SKNode()
     private let fxLayer = SKNode()
     private let cameraNode = SKCameraNode()
 
     private var plotNodes: [UUID: PlotNode] = [:]
+    private var penNodes: [UUID: AnimalPenNode] = [:]
+    private var buildingNodes: [UUID: ProductionBuildingNode] = [:]
+
     private var plotIdByCoord: [GridCoord: UUID] = [:]
+    private var penIdByCoord: [GridCoord: UUID] = [:]
+    private var buildingIdByCoord: [GridCoord: UUID] = [:]
+
     private var lastUnlockedZonesSignature: Set<String> = []
     private var lastLanguage: AppLanguage = .vi
     private var hasBuiltTerrain = false
@@ -42,6 +49,7 @@ public final class FarmScene: SKScene {
         addChild(placementHighlightLayer)
         addChild(landmarkLayer)
         addChild(plotLayer)
+        addChild(structureLayer)
         addChild(fxLayer)
 
         camera = cameraNode
@@ -70,14 +78,27 @@ public final class FarmScene: SKScene {
             hasBuiltTerrain = true
         }
 
-        // Remove stale plot nodes
+        syncPlots(state: state, catalog: catalog, now: now)
+        syncAnimalPens(state: state, catalog: catalog)
+        syncProductionBuildings(state: state, catalog: catalog, now: now)
+
+        if activeTool.isPlacementTool {
+            rebuildPlacementHighlights()
+        }
+
+        if !hasCenteredCamera {
+            centerCameraOnFarm(catalog: catalog)
+            hasCenteredCamera = true
+        }
+    }
+
+    private func syncPlots(state: FarmState, catalog: GameCatalog, now: Date) {
         let currentPlotIds = Set(state.world.plots.keys)
         for (existingId, node) in plotNodes where !currentPlotIds.contains(existingId) {
             node.removeFromParent()
             plotNodes.removeValue(forKey: existingId)
         }
 
-        // Rebuild coordinate lookup & differentially update plots
         var nextCoordMap: [GridCoord: UUID] = [:]
         nextCoordMap.reserveCapacity(state.world.plots.count)
 
@@ -97,15 +118,78 @@ public final class FarmScene: SKScene {
             node.sync(with: plot, catalog: catalog, now: now)
         }
         plotIdByCoord = nextCoordMap
+    }
 
-        if activeTool == .placeNewPlot {
-            rebuildPlacementHighlights()
+    private func syncAnimalPens(state: FarmState, catalog: GameCatalog) {
+        let currentPenIds = Set(state.world.pens.keys)
+        for (existingId, node) in penNodes where !currentPenIds.contains(existingId) {
+            node.removeFromParent()
+            penNodes.removeValue(forKey: existingId)
         }
 
-        if !hasCenteredCamera {
-            centerCameraOnFarm(catalog: catalog)
-            hasCenteredCamera = true
+        var nextPenCoords: [GridCoord: UUID] = [:]
+        for (penId, pen) in state.world.pens {
+            guard let animalDef = catalog.animal(id: pen.animalId) else { continue }
+            let rect = GridRect(origin: pen.origin, size: animalDef.penFootprint)
+            for coord in rect.allCoords {
+                nextPenCoords[coord] = penId
+            }
+
+            let node: AnimalPenNode
+            if let existing = penNodes[penId] {
+                node = existing
+            } else {
+                let created = AnimalPenNode(penId: penId, animalDef: animalDef, projection: projection)
+                structureLayer.addChild(created)
+                penNodes[penId] = created
+                node = created
+            }
+
+            node.position = worldCenter(for: rect)
+            let frontCorner = GridCoord(x: rect.maxXExclusive - 1, y: rect.maxYExclusive - 1)
+            node.zPosition = projection.zPosition(for: frontCorner, layer: .cropOrEntity)
+            node.sync(with: pen, language: state.player.language)
         }
+        penIdByCoord = nextPenCoords
+    }
+
+    private func syncProductionBuildings(state: FarmState, catalog: GameCatalog, now: Date) {
+        let currentIds = Set(state.world.buildings.keys)
+        for (existingId, node) in buildingNodes where !currentIds.contains(existingId) {
+            node.removeFromParent()
+            buildingNodes.removeValue(forKey: existingId)
+        }
+
+        var nextBuildingCoords: [GridCoord: UUID] = [:]
+        for (instanceId, building) in state.world.buildings {
+            guard let def = catalog.building(id: building.buildingId) else { continue }
+            let rect = GridRect(origin: building.origin, size: def.footprint)
+            for coord in rect.allCoords {
+                nextBuildingCoords[coord] = instanceId
+            }
+
+            let node: ProductionBuildingNode
+            if let existing = buildingNodes[instanceId] {
+                node = existing
+            } else {
+                let created = ProductionBuildingNode(instanceId: instanceId, buildingDef: def, projection: projection)
+                structureLayer.addChild(created)
+                buildingNodes[instanceId] = created
+                node = created
+            }
+
+            node.position = worldCenter(for: rect)
+            let frontCorner = GridCoord(x: rect.maxXExclusive - 1, y: rect.maxYExclusive - 1)
+            node.zPosition = projection.zPosition(for: frontCorner, layer: .cropOrEntity, subOffset: 0.2)
+            node.sync(with: building, catalog: catalog, now: now)
+        }
+        buildingIdByCoord = nextBuildingCoords
+    }
+
+    private func worldCenter(for rect: GridRect) -> CGPoint {
+        let topLeft = projection.gridToWorld(rect.origin)
+        let bottomRight = projection.gridToWorld(GridCoord(x: rect.maxXExclusive - 1, y: rect.maxYExclusive - 1))
+        return CGPoint(x: (topLeft.x + bottomRight.x) * 0.5, y: (topLeft.y + bottomRight.y) * 0.5)
     }
 
     public func centerCameraOnFarm(catalog: GameCatalog) {
@@ -160,13 +244,23 @@ public final class FarmScene: SKScene {
     public func handleTap(atScenePoint point: CGPoint) {
         let coord = projection.worldToGrid(point)
 
-        if activeTool == .placeNewPlot {
+        if activeTool.isPlacementTool {
             onInteraction?(.tappedTile(coord))
             return
         }
 
         if let plotId = plotIdByCoord[coord] {
             onInteraction?(.tappedPlot(plotId))
+            return
+        }
+
+        if let penId = penIdByCoord[coord] {
+            onInteraction?(.tappedPen(penId))
+            return
+        }
+
+        if let buildingId = buildingIdByCoord[coord] {
+            onInteraction?(.tappedBuilding(buildingId))
             return
         }
 
@@ -217,6 +311,41 @@ public final class FarmScene: SKScene {
                         floatingText: "+\(quantity)  +\(xpGained) XP"
                     )
                 }
+            case .penBuilt(let penId, let animalId):
+                if let pen = state.world.pens[penId], let def = catalog.animal(id: animalId) {
+                    let center = worldCenter(for: GridRect(origin: pen.origin, size: def.penFootprint))
+                    FarmEffects.spawnConstructionDust(in: fxLayer, at: center)
+                }
+            case .animalFed(let penId, let animalId, _):
+                if let pen = state.world.pens[penId], let def = catalog.animal(id: animalId) {
+                    let center = worldCenter(for: GridRect(origin: pen.origin, size: def.penFootprint))
+                    FarmEffects.spawnHeartsBurst(in: fxLayer, at: center)
+                }
+            case .animalProductCollected(let penId, _, let quantity, let xpGained):
+                if let pen = state.world.pens[penId], let def = catalog.animal(id: pen.animalId) {
+                    let center = worldCenter(for: GridRect(origin: pen.origin, size: def.penFootprint))
+                    FarmEffects.spawnHarvestBurst(
+                        in: fxLayer,
+                        at: center,
+                        accentHex: def.accentColorHex,
+                        floatingText: "+\(quantity)  +\(xpGained) XP"
+                    )
+                }
+            case .productionBuildingBuilt(let instanceId, let buildingId):
+                if let b = state.world.buildings[instanceId], let def = catalog.building(id: buildingId) {
+                    let center = worldCenter(for: GridRect(origin: b.origin, size: def.footprint))
+                    FarmEffects.spawnConstructionDust(in: fxLayer, at: center)
+                }
+            case .productionCollected(let instanceId, let buildingId, _, let quantity, let xpGained):
+                if let b = state.world.buildings[instanceId], let def = catalog.building(id: buildingId) {
+                    let center = worldCenter(for: GridRect(origin: b.origin, size: def.footprint))
+                    FarmEffects.spawnHarvestBurst(
+                        in: fxLayer,
+                        at: center,
+                        accentHex: def.accentColorHex,
+                        floatingText: "+\(quantity)  +\(xpGained) XP"
+                    )
+                }
             case .leveledUp(let newLevel, _, _, _):
                 FarmEffects.spawnFloatingBanner(
                     in: fxLayer,
@@ -236,7 +365,6 @@ public final class FarmScene: SKScene {
         terrainLayer.removeAllChildren()
         landmarkLayer.removeAllChildren()
 
-        // Render starter + expandable zone tiles (focus on active 2..29 bounds to keep node count low)
         let minTile = 2
         let maxTile = min(30, catalog.world.gridWidth)
         for y in minTile..<maxTile {
@@ -250,7 +378,6 @@ public final class FarmScene: SKScene {
             }
         }
 
-        // Render Farmhouse at center of farmhouseRect
         let fhRect = catalog.world.farmhouseRect
         let fhCenter = GridCoord(x: fhRect.x + fhRect.width / 2, y: fhRect.y + fhRect.height / 2)
         let farmhouse = CozyArtworkFactory.makeFarmhouseNode()
@@ -258,14 +385,12 @@ public final class FarmScene: SKScene {
         farmhouse.zPosition = projection.zPosition(for: GridCoord(x: fhRect.maxXExclusive - 1, y: fhRect.maxYExclusive - 1), layer: .cropOrEntity)
         landmarkLayer.addChild(farmhouse)
 
-        // Cozy farm pup beside farmhouse
         let pupCoord = GridCoord(x: fhRect.maxXExclusive, y: fhRect.minY + 1)
         let pup = CozyArtworkFactory.makeFarmPupNode()
         pup.position = projection.gridToWorld(pupCoord)
         pup.zPosition = projection.zPosition(for: pupCoord, layer: .cropOrEntity, subOffset: 0.5)
         landmarkLayer.addChild(pup)
 
-        // Render Order Board landmark
         let obRect = catalog.world.orderBoardRect
         let obCenter = GridCoord(x: obRect.x + obRect.width / 2, y: obRect.y + obRect.height / 2)
         let orderBoard = CozyArtworkFactory.makeOrderBoardNode()
@@ -273,7 +398,6 @@ public final class FarmScene: SKScene {
         orderBoard.zPosition = projection.zPosition(for: GridCoord(x: obRect.maxXExclusive - 1, y: obRect.maxYExclusive - 1), layer: .cropOrEntity)
         landmarkLayer.addChild(orderBoard)
 
-        // Render locked zone signposts
         for zone in catalog.world.landZones where !state.world.unlockedZoneIds.contains(zone.id) {
             let center = GridCoord(x: zone.rect.x + zone.rect.width / 2, y: zone.rect.y + zone.rect.height / 2)
             let sign = CozyArtworkFactory.makeLockedZoneSign(zone: zone, language: state.player.language)
@@ -284,16 +408,31 @@ public final class FarmScene: SKScene {
     }
 
     private func updatePlacementOverlayVisibility() {
-        if activeTool == .placeNewPlot {
+        if activeTool.isPlacementTool {
             rebuildPlacementHighlights()
         } else {
             placementHighlightLayer.removeAllChildren()
         }
     }
 
+    private func placementFootprint(catalog: GameCatalog) -> GridSize? {
+        switch activeTool {
+        case .placeNewPlot:
+            return GridSize(width: 1, height: 1)
+        case .placeAnimalPen(let animalId):
+            return catalog.animal(id: animalId)?.penFootprint
+        case .placeProductionBuilding(let buildingId):
+            return catalog.building(id: buildingId)?.footprint
+        default:
+            return nil
+        }
+    }
+
     private func rebuildPlacementHighlights() {
         placementHighlightLayer.removeAllChildren()
-        guard let state = currentState, let catalog = currentCatalog else { return }
+        guard let state = currentState,
+              let catalog = currentCatalog,
+              let footprint = placementFootprint(catalog: catalog) else { return }
 
         var unlockedRects: [GridRect] = [catalog.world.startingUnlockedRect]
         for zoneId in state.world.unlockedZoneIds {
@@ -305,12 +444,12 @@ public final class FarmScene: SKScene {
         let diamondPath = CozyArtworkFactory.makeDiamondPath(projection: projection, scale: 0.82)
         for rect in unlockedRects {
             for coord in rect.allCoords {
-                let single = GridRect(origin: coord, size: GridSize(width: 1, height: 1))
-                if case .success = WorldLayoutQueries.validatePlacement(rect: single, in: state, catalog: catalog) {
+                let candidate = GridRect(origin: coord, size: footprint)
+                if case .success = WorldLayoutQueries.validatePlacement(rect: candidate, in: state, catalog: catalog) {
                     let marker = SKShapeNode(path: diamondPath)
-                    marker.fillColor = SKColor(happyFarmHex: "#FFF8E7", alpha: 0.25)
-                    marker.strokeColor = SKColor(happyFarmHex: "#F6AE2D", alpha: 0.9)
-                    marker.lineWidth = 1.6
+                    marker.fillColor = SKColor(happyFarmHex: "#FFF8E7", alpha: 0.28)
+                    marker.strokeColor = SKColor(happyFarmHex: "#F6AE2D", alpha: 0.92)
+                    marker.lineWidth = 1.8
                     marker.position = projection.gridToWorld(coord)
                     marker.zPosition = projection.zPosition(for: coord, layer: .groundOverlay)
                     placementHighlightLayer.addChild(marker)

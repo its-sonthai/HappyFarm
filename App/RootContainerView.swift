@@ -13,6 +13,8 @@ struct RootContainerView: View {
             now: store.currentTime,
             activeTool: store.activeTool,
             selectedPlotId: store.selectedPlotId,
+            selectedPenId: store.selectedPenId,
+            selectedBuildingId: store.selectedBuildingId,
             toastMessage: store.toastMessage,
             toastIsError: store.toastIsError,
             onSelectTool: { tool in
@@ -21,8 +23,11 @@ struct RootContainerView: View {
             onDispatch: { command in
                 store.dispatch(command)
             },
-            onDismissInspector: {
-                store.selectedPlotId = nil
+            onOpenBuilding: { instanceId in
+                store.openBuilding(instanceId)
+            },
+            onDismissSelection: {
+                store.clearSelections()
             },
             onRecenterCamera: {
                 store.recenterCamera()

@@ -110,4 +110,40 @@ public enum FarmEffects {
         ])
         container.run(floatUp)
     }
+
+    public static func spawnHeartsBurst(in parent: SKNode, at position: CGPoint) {
+        for index in 0..<4 {
+            let heart = SKLabelNode(text: "♥")
+            heart.fontSize = 15
+            heart.fontColor = SKColor(happyFarmHex: "#EC4E6E")
+            heart.position = CGPoint(x: position.x + CGFloat(index - 1) * 10 - 5, y: position.y + 18)
+            heart.zPosition = 96_500
+            parent.addChild(heart)
+
+            let rise = SKAction.group([
+                SKAction.moveBy(x: CGFloat(index - 1) * 6, y: 34, duration: 0.75),
+                SKAction.fadeOut(withDuration: 0.75)
+            ])
+            heart.run(SKAction.sequence([rise, .removeFromParent()]))
+        }
+    }
+
+    public static func spawnConstructionDust(in parent: SKNode, at position: CGPoint) {
+        for index in 0..<8 {
+            let angle = CGFloat(index) * (.pi * 2.0 / 8.0)
+            let puff = SKShapeNode(circleOfRadius: 7.0)
+            puff.fillColor = SKColor(happyFarmHex: "#FFF4DC", alpha: 0.9)
+            puff.strokeColor = .clear
+            puff.position = position
+            puff.zPosition = 95_500
+            parent.addChild(puff)
+
+            let expand = SKAction.group([
+                SKAction.moveBy(x: cos(angle) * 38, y: sin(angle) * 20 + 8, duration: 0.5),
+                SKAction.scale(to: 1.6, duration: 0.5),
+                SKAction.fadeOut(withDuration: 0.5)
+            ])
+            puff.run(SKAction.sequence([expand, .removeFromParent()]))
+        }
+    }
 }

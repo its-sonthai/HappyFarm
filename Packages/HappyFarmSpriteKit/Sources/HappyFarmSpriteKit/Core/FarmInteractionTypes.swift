@@ -7,12 +7,23 @@ public enum FarmInteractionTool: Equatable, Hashable, Sendable {
     case water
     case harvest
     case placeNewPlot
+    case placeAnimalPen(animalId: String)
+    case placeProductionBuilding(buildingId: String)
 
     public var supportsSweepGesture: Bool {
         switch self {
         case .plant, .water, .harvest:
             return true
-        case .inspect, .placeNewPlot:
+        case .inspect, .placeNewPlot, .placeAnimalPen, .placeProductionBuilding:
+            return false
+        }
+    }
+
+    public var isPlacementTool: Bool {
+        switch self {
+        case .placeNewPlot, .placeAnimalPen, .placeProductionBuilding:
+            return true
+        default:
             return false
         }
     }
@@ -26,6 +37,8 @@ public enum VillageLandmark: Equatable, Hashable, Sendable {
 public enum SceneInteractionEvent: Equatable, Sendable {
     case tappedPlot(UUID)
     case sweptPlot(UUID, tool: FarmInteractionTool)
+    case tappedPen(UUID)
+    case tappedBuilding(UUID)
     case tappedTile(GridCoord)
     case tappedLandmark(VillageLandmark)
 }

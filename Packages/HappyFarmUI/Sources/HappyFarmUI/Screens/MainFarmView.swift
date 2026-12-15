@@ -9,16 +9,21 @@ public struct MainFarmView: View {
     public let now: Date
     public let activeTool: FarmInteractionTool
     public let selectedPlotId: UUID?
+    public let selectedPenId: UUID?
+    public let selectedBuildingId: UUID?
     public let toastMessage: String?
     public let toastIsError: Bool
 
     public let onSelectTool: (FarmInteractionTool) -> Void
     public let onDispatch: (FarmCommand) -> Void
-    public let onDismissInspector: () -> Void
+    public let onOpenBuilding: (UUID) -> Void
+    public let onDismissSelection: () -> Void
     public let onRecenterCamera: () -> Void
 
     @State private var showSeedShop = false
-    @State private var showSilo = false
+    @State private var showAnimalShop = false
+    @State private var showFactoryDirectory = false
+    @State private var showStorage = false
 
     public init(
         state: FarmState,
@@ -27,11 +32,14 @@ public struct MainFarmView: View {
         now: Date,
         activeTool: FarmInteractionTool,
         selectedPlotId: UUID?,
+        selectedPenId: UUID?,
+        selectedBuildingId: UUID?,
         toastMessage: String?,
         toastIsError: Bool,
         onSelectTool: @escaping (FarmInteractionTool) -> Void,
         onDispatch: @escaping (FarmCommand) -> Void,
-        onDismissInspector: @escaping () -> Void,
+        onOpenBuilding: @escaping (UUID) -> Void,
+        onDismissSelection: @escaping () -> Void,
         onRecenterCamera: @escaping () -> Void
     ) {
         self.state = state
@@ -40,11 +48,14 @@ public struct MainFarmView: View {
         self.now = now
         self.activeTool = activeTool
         self.selectedPlotId = selectedPlotId
+        self.selectedPenId = selectedPenId
+        self.selectedBuildingId = selectedBuildingId
         self.toastMessage = toastMessage
         self.toastIsError = toastIsError
         self.onSelectTool = onSelectTool
         self.onDispatch = onDispatch
-        self.onDismissInspector = onDismissInspector
+        self.onOpenBuilding = onOpenBuilding
+        self.onDismissSelection = onDismissSelection
         self.onRecenterCamera = onRecenterCamera
     }
 
@@ -62,13 +73,18 @@ public struct MainFarmView: View {
         }
     }
 
-    private var siloUsed: Int {
-        state.storage.usedCapacity(for: .silo, catalog: catalog)
-    }
-
     private var xpFraction: Double {
         guard let lv = catalog.level(state.player.level), lv.xpRequiredForNext > 0 else { return 1.0 }
         return min(1.0, Double(state.player.xp) / Double(lv.xpRequiredForNext))
+    }
+
+    private var buildingSheetBinding: Binding<Bool> {
+        Binding(
+            get: { selectedBuildingId != nil && state.world.buildings[selectedBuildingId!] != nil },
+            set: { isPresented in
+                if !isPresented { onDismissSelection() }
+            }
+        )
     }
 
     public var body: some View {
@@ -79,7 +95,10 @@ public struct MainFarmView: View {
             VStack(spacing: 10) {
                 topHUD
 
-                if let toastMessage {
+                if activeTool.isPlacementTool {
+                    placementBanner
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                } else if let toastMessage {
                     CozyToastBanner(message: toastMessage, isError: toastIsError)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
@@ -107,7 +126,29 @@ public struct MainFarmView: View {
                         onOpenSeedShop: {
                             showSeedShop = true
                         },
-                        onDismiss: onDismissInspector
+                        onDismiss: onDismissSelection
+                    )
+                    .padding(.horizontal)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else if let selectedPenId, let pen = state.world.pens[selectedPenId] {
+                    PenInspectorCard(
+                        pen: pen,
+                        state: state,
+                        catalog: catalog,
+                        now: now,
+                        onFeedAll: {
+                            onDispatch(.feedAllHungryAnimals(penId: pen.id))
+                        },
+                        onCollectAll: {
+                            onDispatch(.collectAllAnimalProducts(penId: pen.id))
+                        },
+                        onBuyAnimal: {
+                            onDispatch(.buyAnimal(penId: pen.id))
+                        },
+                        onUpgradePen: {
+                            onDispatch(.upgradeAnimalPen(penId: pen.id))
+                        },
+                        onDismiss: onDismissSelection
                     )
                     .padding(.horizontal)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -117,7 +158,9 @@ public struct MainFarmView: View {
             }
             .padding(.vertical, 8)
             .animation(.spring(response: 0.3, dampingFraction: 0.8), value: selectedPlotId)
-            .animation(.easeInOut(duration: 0.25), value: toastMessage)
+            .animation(.spring(response: 0.3, dampingFraction: 0.8), value: selectedPenId)
+            .animation(.easeInOut(duration: 0.22), value: toastMessage)
+            .animation(.easeInOut(duration: 0.22), value: activeTool)
         }
         .sheet(isPresented: $showSeedShop) {
             SeedShopSheet(
@@ -130,22 +173,125 @@ public struct MainFarmView: View {
             )
             .presentationDetents([.medium, .large])
         }
-        .sheet(isPresented: $showSilo) {
-            QuickSiloSheet(
+        .sheet(isPresented: $showAnimalShop) {
+            AnimalShopSheet(
+                state: state,
+                catalog: catalog,
+                onStartPlacePen: { animalId in
+                    showAnimalShop = false
+                    onSelectTool(.placeAnimalPen(animalId: animalId))
+                },
+                onBuyAnimal: { penId in
+                    onDispatch(.buyAnimal(penId: penId))
+                },
+                onUpgradePen: { penId in
+                    onDispatch(.upgradeAnimalPen(penId: penId))
+                },
+                onClose: { showAnimalShop = false }
+            )
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showFactoryDirectory) {
+            FactoryDirectorySheet(
+                state: state,
+                catalog: catalog,
+                onStartPlaceBuilding: { buildingId in
+                    showFactoryDirectory = false
+                    onSelectTool(.placeProductionBuilding(buildingId: buildingId))
+                },
+                onOpenBuilding: { instanceId in
+                    showFactoryDirectory = false
+                    onOpenBuilding(instanceId)
+                },
+                onClose: { showFactoryDirectory = false }
+            )
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showStorage) {
+            StorageSheet(
                 state: state,
                 catalog: catalog,
                 onSellItem: { itemId, qty in
                     onDispatch(.sellItemDirectly(itemId: itemId, quantity: qty))
                 },
-                onClose: { showSilo = false }
+                onClose: { showStorage = false }
             )
             .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: buildingSheetBinding) {
+            if let buildingId = selectedBuildingId, let building = state.world.buildings[buildingId] {
+                ProductionBuildingSheet(
+                    building: building,
+                    state: state,
+                    catalog: catalog,
+                    now: now,
+                    onEnqueue: { recipeId in
+                        onDispatch(.enqueueRecipe(buildingInstanceId: building.id, recipeId: recipeId))
+                    },
+                    onCollect: {
+                        onDispatch(.collectProductionOutput(buildingInstanceId: building.id))
+                    },
+                    onSpeedUp: {
+                        onDispatch(.speedUpProduction(buildingInstanceId: building.id))
+                    },
+                    onUnlockSlot: {
+                        onDispatch(.unlockProductionQueueSlot(buildingInstanceId: building.id))
+                    },
+                    onUpgrade: {
+                        onDispatch(.upgradeProductionBuilding(buildingInstanceId: building.id))
+                    },
+                    onClose: onDismissSelection
+                )
+                .presentationDetents([.medium, .large])
+            }
+        }
+    }
+
+    private var placementBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "hammer.fill")
+                .foregroundStyle(CozyTheme.honeyAmber)
+            Text(placementHintText)
+                .font(.caption.bold())
+                .foregroundStyle(CozyTheme.espressoOutline)
+            Button {
+                CozyHaptics.lightTap()
+                onSelectTool(.inspect)
+            } label: {
+                Text(language == .vi ? "Hủy" : "Cancel")
+                    .font(.caption.bold())
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(CozyTheme.softCoral)
+                    .foregroundStyle(.white)
+                    .clipShape(Capsule())
+            }
+            .buttonStyle(CozyPressButtonStyle())
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(CozyTheme.vanillaCream.opacity(0.97))
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(CozyTheme.honeyAmber, lineWidth: 2))
+    }
+
+    private var placementHintText: String {
+        switch activeTool {
+        case .placeNewPlot:
+            return language == .vi ? "Chạm ô sáng để đặt Ô Đất mới" : "Tap a highlighted tile to place Plot"
+        case .placeAnimalPen(let animalId):
+            let name = catalog.animal(id: animalId)?.penName.text(for: language) ?? animalId
+            return language == .vi ? "Chạm ô sáng để xây \(name)" : "Tap highlighted tile to build \(name)"
+        case .placeProductionBuilding(let buildingId):
+            let name = catalog.building(id: buildingId)?.name.text(for: language) ?? buildingId
+            return language == .vi ? "Chạm ô sáng để xây \(name)" : "Tap highlighted tile to build \(name)"
+        default:
+            return ""
         }
     }
 
     private var topHUD: some View {
         HStack(spacing: 8) {
-            // Level & XP Progress Pill
             HStack(spacing: 8) {
                 ZStack {
                     Circle()
@@ -164,7 +310,7 @@ public struct MainFarmView: View {
                         .lineLimit(1)
                     ProgressView(value: xpFraction)
                         .tint(CozyTheme.leafGreen)
-                        .frame(width: 68)
+                        .frame(width: 64)
                 }
             }
             .padding(.horizontal, 10)
@@ -197,7 +343,6 @@ public struct MainFarmView: View {
 
     private var bottomDock: some View {
         VStack(spacing: 8) {
-            // Sweep Tool & Quick Seed Ribbon
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     toolChip(
@@ -221,7 +366,7 @@ public struct MainFarmView: View {
                     }
 
                     toolChip(
-                        title: language == .vi ? "Thu hoạch" : "Harvest",
+                        title: language == .vi ? "Thu" : "Harvest",
                         systemImage: "scissors",
                         tint: CozyTheme.honeyAmber,
                         badge: plotsReadyToHarvest,
@@ -232,7 +377,7 @@ public struct MainFarmView: View {
 
                     if state.world.availablePlotsToPlace > 0 {
                         toolChip(
-                            title: language == .vi ? "Đặt ô đất" : "New Plot",
+                            title: language == .vi ? "Đặt đất" : "New Plot",
                             systemImage: "plus.square.dashed",
                             tint: CozyTheme.leafGreen,
                             badge: state.world.availablePlotsToPlace,
@@ -242,8 +387,7 @@ public struct MainFarmView: View {
                         }
                     }
 
-                    Divider()
-                        .frame(height: 24)
+                    Divider().frame(height: 24)
 
                     ForEach(catalog.crops.filter { state.player.level >= $0.unlockLevel }) { crop in
                         let qty = state.storage.quantity(of: crop.seedItemId)
@@ -285,22 +429,37 @@ public struct MainFarmView: View {
                 .padding(.horizontal, 12)
             }
 
-            // Primary Action Bar (100% Real Actions)
-            HStack(spacing: 10) {
-                primaryDockButton(
-                    title: language == .vi ? "Hạt Giống" : "Seed Shop",
-                    systemImage: "bag.fill",
+            HStack(spacing: 8) {
+                compactDockButton(
+                    title: language == .vi ? "Hạt" : "Seeds",
+                    systemImage: "leaf.fill",
                     tint: CozyTheme.leafGreen
                 ) {
                     showSeedShop = true
                 }
 
-                primaryDockButton(
-                    title: "Silo \(siloUsed)/\(state.storage.siloCapacity)",
-                    systemImage: "shippingbox.fill",
+                compactDockButton(
+                    title: language == .vi ? "Thú" : "Animals",
+                    systemImage: "pawprint.fill",
+                    tint: CozyTheme.softCoral
+                ) {
+                    showAnimalShop = true
+                }
+
+                compactDockButton(
+                    title: language == .vi ? "Nhà máy" : "Craft",
+                    systemImage: "building.2.fill",
                     tint: CozyTheme.honeyAmber
                 ) {
-                    showSilo = true
+                    showFactoryDirectory = true
+                }
+
+                compactDockButton(
+                    title: language == .vi ? "Kho" : "Storage",
+                    systemImage: "shippingbox.fill",
+                    tint: CozyTheme.skyBlue
+                ) {
+                    showStorage = true
                 }
 
                 Button {
@@ -309,7 +468,7 @@ public struct MainFarmView: View {
                 } label: {
                     Image(systemName: "scope")
                         .font(.headline)
-                        .frame(width: 48, height: 48)
+                        .frame(width: 46, height: 50)
                         .background(CozyTheme.vanillaCream.opacity(0.95))
                         .foregroundStyle(CozyTheme.espressoOutline)
                         .clipShape(RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusButton))
@@ -381,7 +540,7 @@ public struct MainFarmView: View {
         .buttonStyle(CozyPressButtonStyle())
     }
 
-    private func primaryDockButton(
+    private func compactDockButton(
         title: String,
         systemImage: String,
         tint: Color,
@@ -391,14 +550,16 @@ public struct MainFarmView: View {
             CozyHaptics.lightTap()
             action()
         } label: {
-            HStack(spacing: 8) {
+            VStack(spacing: 3) {
                 Image(systemName: systemImage)
+                    .font(.subheadline)
                     .foregroundStyle(tint)
                 Text(title)
-                    .font(.subheadline.bold())
+                    .font(.caption2.bold())
                     .foregroundStyle(CozyTheme.espressoOutline)
+                    .lineLimit(1)
             }
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .frame(maxWidth: .infinity, minHeight: 50)
             .background(CozyTheme.vanillaCream.opacity(0.96))
             .clipShape(RoundedRectangle(cornerRadius: CozyTheme.cornerRadiusButton))
             .overlay(

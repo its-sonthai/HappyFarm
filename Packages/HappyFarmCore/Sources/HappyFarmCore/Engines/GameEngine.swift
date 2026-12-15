@@ -9,6 +9,8 @@ public enum GameEngine {
     ) {
         let effectiveNow = max(now, state.timestamps.lastSimulatedAt)
         FarmingEngine.advanceCrops(state: &state, catalog: catalog, now: effectiveNow)
+        AnimalEngine.advanceAnimals(state: &state, catalog: catalog, now: effectiveNow)
+        ProductionEngine.advanceProduction(state: &state, catalog: catalog, now: effectiveNow)
         state.timestamps.lastSimulatedAt = effectiveNow
     }
 
@@ -64,19 +66,46 @@ public enum GameEngine {
             working.player.ftueStep = max(working.player.ftueStep, step)
             result = .success([])
 
-        case .buildAnimalPen,
-             .buyAnimal,
-             .feedAnimal,
-             .feedAllHungryAnimals,
-             .collectAnimalProduct,
-             .upgradeAnimalPen,
-             .buildProductionBuilding,
-             .enqueueRecipe,
-             .collectProductionOutput,
-             .speedUpProduction,
-             .unlockProductionQueueSlot,
-             .upgradeProductionBuilding,
-             .deliverOrder,
+        case .buildAnimalPen(let animalId, let origin):
+            result = AnimalEngine.buildPen(animalId: animalId, origin: origin, state: &working, catalog: catalog)
+
+        case .buyAnimal(let penId):
+            result = AnimalEngine.buyAnimal(penId: penId, state: &working, catalog: catalog)
+
+        case .feedAnimal(let penId, let animalInstanceId):
+            result = AnimalEngine.feedAnimal(penId: penId, animalInstanceId: animalInstanceId, now: effectiveNow, state: &working, catalog: catalog)
+
+        case .feedAllHungryAnimals(let penId):
+            result = AnimalEngine.feedAllHungryAnimals(penId: penId, now: effectiveNow, state: &working, catalog: catalog)
+
+        case .collectAnimalProduct(let penId, let animalInstanceId):
+            result = AnimalEngine.collectProduct(penId: penId, animalInstanceId: animalInstanceId, now: effectiveNow, state: &working, catalog: catalog)
+
+        case .collectAllAnimalProducts(let penId):
+            result = AnimalEngine.collectAllReadyProducts(penId: penId, now: effectiveNow, state: &working, catalog: catalog)
+
+        case .upgradeAnimalPen(let penId):
+            result = AnimalEngine.upgradePen(penId: penId, state: &working, catalog: catalog)
+
+        case .buildProductionBuilding(let buildingId, let origin):
+            result = ProductionEngine.buildBuilding(buildingId: buildingId, origin: origin, state: &working, catalog: catalog)
+
+        case .enqueueRecipe(let buildingInstanceId, let recipeId):
+            result = ProductionEngine.enqueueRecipe(buildingInstanceId: buildingInstanceId, recipeId: recipeId, now: effectiveNow, state: &working, catalog: catalog)
+
+        case .collectProductionOutput(let buildingInstanceId):
+            result = ProductionEngine.collectOutput(buildingInstanceId: buildingInstanceId, now: effectiveNow, state: &working, catalog: catalog)
+
+        case .speedUpProduction(let buildingInstanceId):
+            result = ProductionEngine.speedUpActiveJob(buildingInstanceId: buildingInstanceId, now: effectiveNow, state: &working, catalog: catalog)
+
+        case .unlockProductionQueueSlot(let buildingInstanceId):
+            result = ProductionEngine.unlockQueueSlot(buildingInstanceId: buildingInstanceId, state: &working, catalog: catalog)
+
+        case .upgradeProductionBuilding(let buildingInstanceId):
+            result = ProductionEngine.upgradeBuilding(buildingInstanceId: buildingInstanceId, state: &working, catalog: catalog)
+
+        case .deliverOrder,
              .trashOrder,
              .upgradeStorage,
              .unlockLandZone,

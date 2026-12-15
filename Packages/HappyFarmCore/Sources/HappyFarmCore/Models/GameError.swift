@@ -33,6 +33,7 @@ public enum GameError: Error, Equatable, Sendable {
     case nothingToCollect
     case nothingToSpeedUp
     case zoneAlreadyUnlocked(String)
+    case alreadyBuilt(String)
 
     case questNotCompleted
     case alreadyClaimed
@@ -66,6 +67,14 @@ public enum GameError: Error, Equatable, Sendable {
             return language == .vi ? "Vị trí này đã có công trình khác." : "This space is already occupied."
         case .tileLocked:
             return language == .vi ? "Khu đất này chưa được mở khóa." : "This land area is still locked."
+        case .alreadyBuilt:
+            return language == .vi ? "Công trình này đã được xây dựng rồi." : "This building has already been built."
+        case .animalNotHungry:
+            return language == .vi ? "Vật nuôi đã no và đang sản xuất." : "Animals are already fed."
+        case .animalNotReady:
+            return language == .vi ? "Sản phẩm chưa sẵn sàng thu hoạch." : "Animal product is not ready yet."
+        case .outputTrayFull:
+            return language == .vi ? "Khay thành phẩm đã đầy, hãy thu hoạch trước!" : "Output tray is full. Collect items first!"
         default:
             return language == .vi ? "Không thể thực hiện thao tác lúc này." : "Action could not be completed."
         }

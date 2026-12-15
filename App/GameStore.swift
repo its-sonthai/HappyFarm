@@ -16,11 +16,14 @@ public final class GameStore {
         didSet {
             scene.activeTool = activeTool
             if activeTool != .inspect {
-                selectedPlotId = nil
+                clearSelections()
             }
         }
     }
     public var selectedPlotId: UUID?
+    public var selectedPenId: UUID?
+    public var selectedBuildingId: UUID?
+
     public private(set) var toastMessage: String?
     public private(set) var toastIsError: Bool = false
 
@@ -58,6 +61,17 @@ public final class GameStore {
         self.scene.onInteraction = { [weak self] event in
             self?.handleSceneInteraction(event)
         }
+    }
+
+    public func clearSelections() {
+        selectedPlotId = nil
+        selectedPenId = nil
+        selectedBuildingId = nil
+    }
+
+    public func openBuilding(_ instanceId: UUID) {
+        clearSelections()
+        selectedBuildingId = instanceId
     }
 
     // MARK: - Simulation Loop
@@ -113,21 +127,21 @@ public final class GameStore {
         case .sweptPlot(let plotId, let tool):
             handlePlotSweep(plotId: plotId, tool: tool)
 
+        case .tappedPen(let penId):
+            clearSelections()
+            CozyHaptics.lightTap()
+            selectedPenId = penId
+
+        case .tappedBuilding(let buildingId):
+            clearSelections()
+            CozyHaptics.lightTap()
+            selectedBuildingId = buildingId
+
         case .tappedTile(let coord):
-            if activeTool == .placeNewPlot {
-                let res = dispatch(.placeNewPlot(at: coord))
-                if case .success = res {
-                    CozyHaptics.success()
-                    if state.world.availablePlotsToPlace == 0 {
-                        activeTool = .inspect
-                    }
-                }
-            } else {
-                selectedPlotId = nil
-            }
+            handleTilePlacementOrDismiss(coord: coord)
 
         case .tappedLandmark(let landmark):
-            selectedPlotId = nil
+            clearSelections()
             let lang = state.player.language
             switch landmark {
             case .farmhouse:
@@ -144,6 +158,36 @@ public final class GameStore {
         }
     }
 
+    private func handleTilePlacementOrDismiss(coord: GridCoord) {
+        switch activeTool {
+        case .placeNewPlot:
+            let res = dispatch(.placeNewPlot(at: coord))
+            if case .success = res {
+                CozyHaptics.success()
+                if state.world.availablePlotsToPlace == 0 {
+                    activeTool = .inspect
+                }
+            }
+
+        case .placeAnimalPen(let animalId):
+            let res = dispatch(.buildAnimalPen(animalId: animalId, origin: coord))
+            if case .success = res {
+                CozyHaptics.success()
+                activeTool = .inspect
+            }
+
+        case .placeProductionBuilding(let buildingId):
+            let res = dispatch(.buildProductionBuilding(buildingId: buildingId, origin: coord))
+            if case .success = res {
+                CozyHaptics.success()
+                activeTool = .inspect
+            }
+
+        default:
+            clearSelections()
+        }
+    }
+
     private func handlePlotTap(plotId: UUID) {
         guard let plot = state.world.plots[plotId] else { return }
 
@@ -152,12 +196,13 @@ public final class GameStore {
             switch plot.stage {
             case .readyToHarvest:
                 dispatch(.harvestPlot(plotId: plotId))
-                selectedPlotId = nil
+                clearSelections()
             case .planted:
                 dispatch(.waterPlot(plotId: plotId))
-                selectedPlotId = nil
+                clearSelections()
             case .emptySoil, .growing:
                 CozyHaptics.lightTap()
+                clearSelections()
                 selectedPlotId = plotId
             }
 
@@ -173,7 +218,7 @@ public final class GameStore {
         case .harvest:
             dispatch(.harvestPlot(plotId: plotId))
 
-        case .placeNewPlot:
+        case .placeNewPlot, .placeAnimalPen, .placeProductionBuilding:
             break
         }
     }
@@ -197,7 +242,7 @@ public final class GameStore {
             guard case .readyToHarvest = plot.stage else { return }
             dispatch(.harvestPlot(plotId: plotId), silentOnInvalidPlotState: true)
 
-        case .inspect, .placeNewPlot:
+        default:
             break
         }
     }
@@ -207,11 +252,9 @@ public final class GameStore {
 
         for event in events {
             switch event {
-            case .cropPlanted:
+            case .cropPlanted, .cropWatered, .recipeEnqueued:
                 CozyHaptics.lightTap()
-            case .cropWatered:
-                CozyHaptics.lightTap()
-            case .cropHarvested:
+            case .cropHarvested, .animalFed, .animalProductCollected, .productionCollected, .penBuilt, .productionBuildingBuilt:
                 CozyHaptics.success()
             case .leveledUp(let newLevel, let coins, let gems, let plots):
                 CozyHaptics.success()

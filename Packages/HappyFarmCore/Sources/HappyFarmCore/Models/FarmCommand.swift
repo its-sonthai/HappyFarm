@@ -16,6 +16,7 @@ public enum FarmCommand: Equatable, Sendable {
     case feedAnimal(penId: UUID, animalInstanceId: UUID)
     case feedAllHungryAnimals(penId: UUID)
     case collectAnimalProduct(penId: UUID, animalInstanceId: UUID)
+    case collectAllAnimalProducts(penId: UUID)
     case upgradeAnimalPen(penId: UUID)
 
     // Production
