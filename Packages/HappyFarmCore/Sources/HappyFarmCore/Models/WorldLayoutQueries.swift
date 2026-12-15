@@ -61,15 +61,23 @@ public enum WorldLayoutQueries {
         catalog: GameCatalog,
         ignoringEntityId: UUID? = nil
     ) -> Result<Void, GameError> {
-        for coord in rect.allCoords {
+        let coords = rect.allCoords
+
+        // 1. Validate world bounds across the entire footprint first
+        for coord in coords {
             guard isTileInBounds(coord, catalog: catalog) else {
                 return .failure(.tileOutOfBounds(coord))
             }
+        }
+
+        // 2. Validate that all tiles belong to unlocked land
+        for coord in coords {
             guard isTileUnlocked(coord, state: state, catalog: catalog) else {
                 return .failure(.tileLocked(coord))
             }
         }
 
+        // 3. Validate no overlap with fixed landmarks or placed entities
         let occupied = occupiedRects(in: state, catalog: catalog, ignoringEntityId: ignoringEntityId)
         for existing in occupied where existing.intersects(rect) {
             return .failure(.tileOccupied(rect.origin))
