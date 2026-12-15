@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    { "id": "seed_wheat", "name": { "en": "Wheat Seed", "vi": "Hạt Lúa Mì" }, "category": "seed", "storageBucket": "inventory", "baseSellPrice": 2, "sellable": false, "unlockLevel": 1, "iconName": "seed_wheat" },
+    { "id": "seed_carrot", "name": { "en": "Carrot Seed", "vi": "Hạt Cà Rốt" }, "category": "seed", "storageBucket": "inventory", "baseSellPrice": 5, "sellable": false, "unlockLevel": 1, "iconName": "seed_carrot" },
+    { "id": "seed_corn", "name": { "en": "Corn Seed", "vi": "Hạt Ngô" }, "category": "seed", "storageBucket": "inventory", "baseSellPrice": 7, "sellable": false, "unlockLevel": 2, "iconName": "seed_corn" },
+    { "id": "seed_potato", "name": { "en": "Potato Seed", "vi": "Hạt Khoai Tây" }, "category": "seed", "storageBucket": "inventory", "baseSellPrice": 12, "sellable": false, "unlockLevel": 4, "iconName": "seed_potato" },
+    { "id": "seed_rice", "name": { "en": "Rice Seed", "vi": "Hạt Lúa Gạo" }, "category": "seed", "storageBucket": "inventory", "baseSellPrice": 15, "sellable": false, "unlockLevel": 6, "iconName": "seed_rice" },
+    { "id": "seed_tomato", "name": { "en": "Tomato Seed", "vi": "Hạt Cà Chua" }, "category": "seed", "storageBucket": "inventory", "baseSellPrice": 22, "sellable": false, "unlockLevel": 8, "iconName": "seed_tomato" },
+    { "id": "seed_strawberry", "name": { "en": "Strawberry Seed", "vi": "Hạt Dâu Tây" }, "category": "seed", "storageBucket": "inventory", "baseSellPrice": 32, "sellable": false, "unlockLevel": 11, "iconName": "seed_strawberry" },
+    { "id": "seed_sunflower", "name": { "en": "Sunflower Seed", "vi": "Hạt Hướng Dương" }, "category": "seed", "storageBucket": "inventory", "baseSellPrice": 42, "sellable": false, "unlockLevel": 14, "iconName": "seed_sunflower" },
+    { "id": "seed_watermelon", "name": { "en": "Watermelon Seed", "vi": "Hạt Dưa Hấu" }, "category": "seed", "storageBucket": "inventory", "baseSellPrice": 60, "sellable": false, "unlockLevel": 18, "iconName": "seed_watermelon" },
+    { "id": "seed_pumpkin", "name": { "en": "Pumpkin Seed", "vi": "Hạt Bí Ngô" }, "category": "seed", "storageBucket": "inventory", "baseSellPrice": 80, "sellable": false, "unlockLevel": 22, "iconName": "seed_pumpkin" },
+
+    { "id": "crop_wheat", "name": { "en": "Wheat", "vi": "Lúa Mì" }, "category": "crop", "storageBucket": "silo", "baseSellPrice": 5, "sellable": true, "unlockLevel": 1, "iconName": "crop_wheat" },
+    { "id": "crop_carrot", "name": { "en": "Carrot", "vi": "Cà Rốt" }, "category": "crop", "storageBucket": "silo", "baseSellPrice": 12, "sellable": true, "unlockLevel": 1, "iconName": "crop_carrot" },
+    { "id": "crop_corn", "name": { "en": "Corn", "vi": "Ngô" }, "category": "crop", "storageBucket": "silo", "baseSellPrice": 19, "sellable": true, "unlockLevel": 2, "iconName": "crop_corn" },
+    { "id": "crop_potato", "name": { "en": "Potato", "vi": "Khoai Tây" }, "category": "crop", "storageBucket": "silo", "baseSellPrice": 20, "sellable": true, "unlockLevel": 4, "iconName": "crop_potato" },
+    { "id": "crop_rice", "name": { "en": "Rice", "vi": "Lúa Gạo" }, "category": "crop", "storageBucket": "silo", "baseSellPrice": 25, "sellable": true, "unlockLevel": 6, "iconName": "crop_rice" },
+    { "id": "crop_tomato", "name": { "en": "Tomato", "vi": "Cà Chua" }, "category": "crop", "storageBucket": "silo", "baseSellPrice": 36, "sellable": true, "unlockLevel": 8, "iconName": "crop_tomato" },
+    { "id": "crop_strawberry", "name": { "en": "Strawberry", "vi": "Dâu Tây" }, "category": "crop", "storageBucket": "silo", "baseSellPrice": 48, "sellable": true, "unlockLevel": 11, "iconName": "crop_strawberry" },
+    { "id": "crop_sunflower", "name": { "en": "Sunflower", "vi": "Hoa Hướng Dương" }, "category": "crop", "storageBucket": "silo", "baseSellPrice": 92, "sellable": true, "unlockLevel": 14, "iconName": "crop_sunflower" },
+    { "id": "crop_watermelon", "name": { "en": "Watermelon", "vi": "Dưa Hấu" }, "category": "crop", "storageBucket": "silo", "baseSellPrice": 120, "sellable": true, "unlockLevel": 18, "iconName": "crop_watermelon" },
+    { "id": "crop_pumpkin", "name": { "en": "Pumpkin", "vi": "Bí Ngô" }, "category": "crop", "storageBucket": "silo", "baseSellPrice": 155, "sellable": true, "unlockLevel": 22, "iconName": "crop_pumpkin" },
+
+    { "id": "feed_chicken", "name": { "en": "Chicken Feed", "vi": "Thức Ăn Gà" }, "category": "feed", "storageBucket": "silo", "baseSellPrice": 15, "sellable": true, "unlockLevel": 2, "iconName": "feed_chicken" },
+    { "id": "feed_cow", "name": { "en": "Cow Feed", "vi": "Thức Ăn Bò" }, "category": "feed", "storageBucket": "silo", "baseSellPrice": 26, "sellable": true, "unlockLevel": 5, "iconName": "feed_cow" },
+    { "id": "feed_duck", "name": { "en": "Duck Feed", "vi": "Thức Ăn Vịt" }, "category": "feed", "storageBucket": "silo", "baseSellPrice": 28, "sellable": true, "unlockLevel": 7, "iconName": "feed_duck" },
+    { "id": "feed_sheep", "name": { "en": "Sheep Feed", "vi": "Thức Ăn Cừu" }, "category": "feed", "storageBucket": "silo", "baseSellPrice": 26, "sellable": true, "unlockLevel": 10, "iconName": "feed_sheep" },
+    { "id": "feed_goat", "name": { "en": "Goat Feed", "vi": "Thức Ăn Dê" }, "category": "feed", "storageBucket": "silo", "baseSellPrice": 58, "sellable": true, "unlockLevel": 15, "iconName": "feed_goat" },
+    { "id": "feed_pig", "name": { "en": "Pig Feed", "vi": "Thức Ăn Heo" }, "category": "feed", "storageBucket": "silo", "baseSellPrice": 38, "sellable": true, "unlockLevel": 20, "iconName": "feed_pig" },
+
+    { "id": "prod_egg", "name": { "en": "Egg", "vi": "Trứng Gà" }, "category": "animalProduct", "storageBucket": "barn", "baseSellPrice": 35, "sellable": true, "unlockLevel": 2, "iconName": "prod_egg" },
+    { "id": "prod_milk", "name": { "en": "Fresh Milk", "vi": "Sữa Tươi" }, "category": "animalProduct", "storageBucket": "barn", "baseSellPrice": 65, "sellable": true, "unlockLevel": 5, "iconName": "prod_milk" },
+    { "id": "prod_duck_egg", "name": { "en": "Duck Egg", "vi": "Trứng Vịt" }, "category": "animalProduct", "storageBucket": "barn", "baseSellPrice": 80, "sellable": true, "unlockLevel": 7, "iconName": "prod_duck_egg" },
+    { "id": "prod_wool", "name": { "en": "Wool", "vi": "Len Cừu" }, "category": "animalProduct", "storageBucket": "barn", "baseSellPrice": 110, "sellable": true, "unlockLevel": 10, "iconName": "prod_wool" },
+    { "id": "prod_goat_milk", "name": { "en": "Goat Milk", "vi": "Sữa Dê" }, "category": "animalProduct", "storageBucket": "barn", "baseSellPrice": 165, "sellable": true, "unlockLevel": 15, "iconName": "prod_goat_milk" },
+    { "id": "prod_truffle", "name": { "en": "Golden Truffle", "vi": "Nấm Truffle Vàng" }, "category": "animalProduct", "storageBucket": "barn", "baseSellPrice": 235, "sellable": true, "unlockLevel": 20, "iconName": "prod_truffle" },
+
+    { "id": "good_flour", "name": { "en": "Flour", "vi": "Bột Mì" }, "category": "processedGood", "storageBucket": "barn", "baseSellPrice": 18, "sellable": true, "unlockLevel": 2, "iconName": "good_flour" },
+    { "id": "good_bread", "name": { "en": "Bread", "vi": "Bánh Mì" }, "category": "processedGood", "storageBucket": "barn", "baseSellPrice": 58, "sellable": true, "unlockLevel": 3, "iconName": "good_bread" },
+    { "id": "good_cornbread", "name": { "en": "Cornbread", "vi": "Bánh Ngô" }, "category": "processedGood", "storageBucket": "barn", "baseSellPrice": 88, "sellable": true, "unlockLevel": 4, "iconName": "good_cornbread" },
+    { "id": "good_carrot_cake", "name": { "en": "Carrot Cake", "vi": "Bánh Cà Rốt" }, "category": "processedGood", "storageBucket": "barn", "baseSellPrice": 120, "sellable": true, "unlockLevel": 6, "iconName": "good_carrot_cake" },
+    { "id": "good_potato_pie", "name": { "en": "Potato Pie", "vi": "Bánh Khoai Tây" }, "category": "processedGood", "storageBucket": "barn", "baseSellPrice": 265, "sellable": true, "unlockLevel": 9, "iconName": "good_potato_pie" },
+    { "id": "good_sunflower_loaf", "name": { "en": "Sunflower Loaf", "vi": "Bánh Mì Hướng Dương" }, "category": "processedGood", "storageBucket": "barn", "baseSellPrice": 315, "sellable": true, "unlockLevel": 16, "iconName": "good_sunflower_loaf" },
+    { "id": "good_pumpkin_pie", "name": { "en": "Pumpkin Pie", "vi": "Bánh Bí Ngô" }, "category": "processedGood", "storageBucket": "barn", "baseSellPrice": 490, "sellable": true, "unlockLevel": 23, "iconName": "good_pumpkin_pie" },
+
+    { "id": "good_cheese", "name": { "en": "Cheese", "vi": "Phô Mai" }, "category": "processedGood", "storageBucket": "barn", "baseSellPrice": 200, "sellable": true, "unlockLevel": 6, "iconName": "good_cheese" },
+    { "id": "good_butter", "name": { "en": "Fresh Butter", "vi": "Bơ Tươi" }, "category": "processedGood", "storageBucket": "barn", "baseSellPrice": 100, "sellable": true, "unlockLevel": 8, "iconName": "good_butter" },
+    { "id": "good_yogurt", "name": { "en": "Berry Yogurt", "vi": "Sữa Chua Dâu" }, "category": "processedGood", "storageBucket": "barn", "baseSellPrice": 178, "sellable": true, "unlockLevel": 12, "iconName": "good_yogurt" },
+    { "id": "good_goat_cheese", "name": { "en": "Goat Cheese", "vi": "Phô Mai Dê" }, "category": "processedGood", "storageBucket": "barn", "baseSellPrice": 500, "sellable": true, "unlockLevel": 16, "iconName": "good_goat_cheese" },
+    { "id": "good_truffle_cheese", "name": { "en": "Truffle Cheese", "vi": "Phô Mai Truffle" }, "category": "processedGood", "storageBucket": "barn", "baseSellPrice": 1100, "sellable": true, "unlockLevel": 24, "iconName": "good_truffle_cheese" },
+
+    { "id": "good_tomato_juice", "name": { "en": "Tomato Juice", "vi": "Nước Ép Cà Chua" }, "category": "processedGood", "storageBucket": "barn", "baseSellPrice": 115, "sellable": true, "unlockLevel": 9, "iconName": "good_tomato_juice" },
+    { "id": "good_carrot_juice", "name": { "en": "Carrot Juice", "vi": "Nước Ép Cà Rốt" }, "category": "processedGood", "storageBucket": "barn", "baseSellPrice": 60, "sellable": true, "unlockLevel": 10, "iconName": "good_carrot_juice" },
+    { "id": "good_strawberry_smoothie", "name": { "en": "Strawberry Smoothie", "vi": "Sinh Tố Dâu" }, "category": "processedGood", "storageBucket": "barn", "baseSellPrice": 250, "sellable": true, "unlockLevel": 13, "iconName": "good_strawberry_smoothie" },
+    { "id": "good_watermelon_juice", "name": { "en": "Watermelon Juice", "vi": "Nước Ép Dưa Hấu" }, "category": "processedGood", "storageBucket": "barn", "baseSellPrice": 370, "sellable": true, "unlockLevel": 19, "iconName": "good_watermelon_juice" },
+
+    { "id": "good_strawberry_jam", "name": { "en": "Strawberry Jam", "vi": "Mứt Dâu Tây" }, "category": "processedGood", "storageBucket": "barn", "baseSellPrice": 230, "sellable": true, "unlockLevel": 12, "iconName": "good_strawberry_jam" },
+    { "id": "good_tomato_relish", "name": { "en": "Tomato Relish", "vi": "Mứt Cà Chua" }, "category": "processedGood", "storageBucket": "barn", "baseSellPrice": 195, "sellable": true, "unlockLevel": 14, "iconName": "good_tomato_relish" },
+    { "id": "good_watermelon_jam", "name": { "en": "Watermelon Jam", "vi": "Mứt Dưa Hấu" }, "category": "processedGood", "storageBucket": "barn", "baseSellPrice": 445, "sellable": true, "unlockLevel": 20, "iconName": "good_watermelon_jam" },
+    { "id": "good_pumpkin_jam", "name": { "en": "Pumpkin Jam", "vi": "Mứt Bí Ngô Mật" }, "category": "processedGood", "storageBucket": "barn", "baseSellPrice": 620, "sellable": true, "unlockLevel": 25, "iconName": "good_pumpkin_jam" }
+  ]
+}

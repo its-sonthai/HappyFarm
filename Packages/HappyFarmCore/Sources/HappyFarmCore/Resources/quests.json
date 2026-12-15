@@ -1,0 +1,297 @@
+{
+  "schemaVersion": 1,
+  "mainQuests": [
+    {
+      "id": "mq_01",
+      "orderIndex": 1,
+      "title": { "en": "First Harvest", "vi": "Vụ Mùa Đầu Tiên" },
+      "description": { "en": "Plant, water, and harvest 3 Wheat from your fields.", "vi": "Gieo hạt, tưới nước và thu hoạch 3 Lúa Mì trên ruộng." },
+      "requiredLevel": 1,
+      "objective": { "kind": "harvestCrop", "targetId": "crop_wheat", "targetCount": 3 },
+      "rewardCoins": 80,
+      "rewardXP": 25,
+      "rewardGems": 2,
+      "rewardItems": [{ "itemId": "seed_carrot", "quantity": 3 }]
+    },
+    {
+      "id": "mq_02",
+      "orderIndex": 2,
+      "title": { "en": "First Chicken Coop", "vi": "Xây Chuồng Gà Đầu Tiên" },
+      "description": { "en": "Build a Chicken Coop on your farm to welcome feathered friends.", "vi": "Xây dựng Chuồng Gà đầu tiên trên trang trại của bạn." },
+      "requiredLevel": 2,
+      "objective": { "kind": "buildPen", "targetId": "pen_chicken", "targetCount": 1 },
+      "rewardCoins": 120,
+      "rewardXP": 40,
+      "rewardGems": 3,
+      "rewardItems": [{ "itemId": "feed_chicken", "quantity": 3 }]
+    },
+    {
+      "id": "mq_03",
+      "orderIndex": 3,
+      "title": { "en": "Fresh Morning Eggs", "vi": "Thu Hoạch Trứng Tươi" },
+      "description": { "en": "Adopt a Chicken, feed it, and collect 2 Eggs.", "vi": "Mua Gà Mái, cho ăn và thu thập 2 Trứng Gà." },
+      "requiredLevel": 2,
+      "objective": { "kind": "collectAnimalProduct", "targetId": "prod_egg", "targetCount": 2 },
+      "rewardCoins": 150,
+      "rewardXP": 55,
+      "rewardGems": 2,
+      "rewardItems": [{ "itemId": "crop_wheat", "quantity": 4 }]
+    },
+    {
+      "id": "mq_04",
+      "orderIndex": 4,
+      "title": { "en": "Bake Your First Bread", "vi": "Nướng Ổ Bánh Mì Đầu Tiên" },
+      "description": { "en": "Mill Wheat into Flour, build a Bakery, and bake 1 Bread.", "vi": "Xay Lúa Mì thành Bột Mì, xây Tiệm Bánh và nướng 1 Bánh Mì." },
+      "requiredLevel": 3,
+      "objective": { "kind": "craftItem", "targetId": "good_bread", "targetCount": 1 },
+      "rewardCoins": 220,
+      "rewardXP": 80,
+      "rewardGems": 5,
+      "rewardItems": [{ "itemId": "seed_corn", "quantity": 3 }]
+    },
+    {
+      "id": "mq_05",
+      "orderIndex": 5,
+      "title": { "en": "Village Delivery", "vi": "Đơn Hàng Làng Đầu Tiên" },
+      "description": { "en": "Complete 2 village orders from the Order Board.", "vi": "Hoàn thành 2 đơn hàng từ Bảng Đơn Hàng của làng." },
+      "requiredLevel": 3,
+      "objective": { "kind": "deliverOrder", "targetId": null, "targetCount": 2 },
+      "rewardCoins": 260,
+      "rewardXP": 100,
+      "rewardGems": 3,
+      "rewardItems": []
+    },
+    {
+      "id": "mq_06",
+      "orderIndex": 6,
+      "title": { "en": "Expand the Farm", "vi": "Mở Rộng Trang Trại" },
+      "description": { "en": "Unlock East Meadow to grow your little village.", "vi": "Mở khóa khu đất Đồng Cỏ Đông để mở rộng trang trại." },
+      "requiredLevel": 5,
+      "objective": { "kind": "unlockZone", "targetId": "zone_east_meadow", "targetCount": 1 },
+      "rewardCoins": 400,
+      "rewardXP": 180,
+      "rewardGems": 5,
+      "rewardItems": [{ "itemId": "feed_cow", "quantity": 3 }]
+    },
+    {
+      "id": "mq_07",
+      "orderIndex": 7,
+      "title": { "en": "Artisan Cheese Maker", "vi": "Nghệ Nhân Phô Mai" },
+      "description": { "en": "Build the Dairy Factory and produce 2 Cheese.", "vi": "Xây Nhà Máy Sữa và chế biến 2 Phô Mai." },
+      "requiredLevel": 6,
+      "objective": { "kind": "craftItem", "targetId": "good_cheese", "targetCount": 2 },
+      "rewardCoins": 550,
+      "rewardXP": 220,
+      "rewardGems": 5,
+      "rewardItems": [{ "itemId": "seed_rice", "quantity": 4 }]
+    },
+    {
+      "id": "mq_08",
+      "orderIndex": 8,
+      "title": { "en": "Sunny Juice Stand", "vi": "Quầy Nước Ép Mùa Hè" },
+      "description": { "en": "Build the Juice Factory and press 2 Tomato Juice.", "vi": "Xây Nhà Máy Nước Ép và ép 2 Nước Ép Cà Chua." },
+      "requiredLevel": 9,
+      "objective": { "kind": "craftItem", "targetId": "good_tomato_juice", "targetCount": 2 },
+      "rewardCoins": 750,
+      "rewardXP": 320,
+      "rewardGems": 5,
+      "rewardItems": [{ "itemId": "seed_tomato", "quantity": 4 }]
+    },
+    {
+      "id": "mq_09",
+      "orderIndex": 9,
+      "title": { "en": "Fluffy Sheep Wool", "vi": "Thu Hoạch Len Cừu" },
+      "description": { "en": "Build a Sheep Pen and collect 3 Wool.", "vi": "Xây Chuồng Cừu và thu hoạch 3 Len Cừu." },
+      "requiredLevel": 10,
+      "objective": { "kind": "collectAnimalProduct", "targetId": "prod_wool", "targetCount": 3 },
+      "rewardCoins": 900,
+      "rewardXP": 400,
+      "rewardGems": 5,
+      "rewardItems": []
+    },
+    {
+      "id": "mq_10",
+      "orderIndex": 10,
+      "title": { "en": "Sweet Strawberry Jam", "vi": "Mứt Dâu Tây Ngọt Ngào" },
+      "description": { "en": "Build the Jam Factory and cook 2 Strawberry Jam.", "vi": "Xây Nhà Máy Mứt và nấu 2 hũ Mứt Dâu Tây." },
+      "requiredLevel": 12,
+      "objective": { "kind": "craftItem", "targetId": "good_strawberry_jam", "targetCount": 2 },
+      "rewardCoins": 1200,
+      "rewardXP": 550,
+      "rewardGems": 8,
+      "rewardItems": [{ "itemId": "seed_strawberry", "quantity": 4 }]
+    },
+    {
+      "id": "mq_11",
+      "orderIndex": 11,
+      "title": { "en": "Cozy Village Decor", "vi": "Trang Trí Ngôi Làng" },
+      "description": { "en": "Place 5 decorations to brighten up your farm.", "vi": "Đặt 5 vật phẩm trang trí để làm đẹp ngôi làng." },
+      "requiredLevel": 14,
+      "objective": { "kind": "placeDecoration", "targetId": null, "targetCount": 5 },
+      "rewardCoins": 1400,
+      "rewardXP": 650,
+      "rewardGems": 8,
+      "rewardItems": []
+    },
+    {
+      "id": "mq_12",
+      "orderIndex": 12,
+      "title": { "en": "Mountain Goat Cheese", "vi": "Phô Mai Sữa Dê" },
+      "description": { "en": "Raise Goats and craft 2 Goat Cheese.", "vi": "Nuôi Dê Sữa và chế biến 2 Phô Mai Dê." },
+      "requiredLevel": 16,
+      "objective": { "kind": "craftItem", "targetId": "good_goat_cheese", "targetCount": 2 },
+      "rewardCoins": 1800,
+      "rewardXP": 850,
+      "rewardGems": 10,
+      "rewardItems": []
+    },
+    {
+      "id": "mq_13",
+      "orderIndex": 13,
+      "title": { "en": "Golden Truffle Hunt", "vi": "Săn Nấm Truffle Vàng" },
+      "description": { "en": "Build a Pig Sty and collect 2 Golden Truffles.", "vi": "Xây Chuồng Heo và thu thập 2 Nấm Truffle Vàng." },
+      "requiredLevel": 20,
+      "objective": { "kind": "collectAnimalProduct", "targetId": "prod_truffle", "targetCount": 2 },
+      "rewardCoins": 2500,
+      "rewardXP": 1200,
+      "rewardGems": 12,
+      "rewardItems": []
+    },
+    {
+      "id": "mq_14",
+      "orderIndex": 14,
+      "title": { "en": "Gourmet Delicacy", "vi": "Mỹ Vị Làng Quê" },
+      "description": { "en": "Craft 1 Truffle Cheese and 1 Pumpkin Pie.", "vi": "Chế biến 1 Phô Mai Truffle tuyệt hảo." },
+      "requiredLevel": 24,
+      "objective": { "kind": "craftItem", "targetId": "good_truffle_cheese", "targetCount": 1 },
+      "rewardCoins": 3500,
+      "rewardXP": 1800,
+      "rewardGems": 15,
+      "rewardItems": []
+    },
+    {
+      "id": "mq_15",
+      "orderIndex": 15,
+      "title": { "en": "Mayor of My Little Village", "vi": "Trưởng Làng Hạnh Phúc" },
+      "description": { "en": "Deliver 25 total village orders to become a beloved Mayor.", "vi": "Giao tổng cộng 25 đơn hàng để trở thành Trưởng Làng được yêu mến." },
+      "requiredLevel": 25,
+      "objective": { "kind": "deliverOrder", "targetId": null, "targetCount": 25 },
+      "rewardCoins": 5000,
+      "rewardXP": 2500,
+      "rewardGems": 25,
+      "rewardItems": []
+    }
+  ],
+  "dailyMissionTemplates": [
+    {
+      "id": "dm_harvest_carrot",
+      "title": { "en": "Harvest 10 Carrots", "vi": "Thu hoạch 10 củ Cà Rốt" },
+      "minLevel": 1,
+      "objective": { "kind": "harvestCrop", "targetId": "crop_carrot", "targetCount": 10 },
+      "rewardCoins": 120,
+      "rewardXP": 45
+    },
+    {
+      "id": "dm_harvest_wheat",
+      "title": { "en": "Harvest 12 Wheat", "vi": "Thu hoạch 12 bó Lúa Mì" },
+      "minLevel": 1,
+      "objective": { "kind": "harvestCrop", "targetId": "crop_wheat", "targetCount": 12 },
+      "rewardCoins": 90,
+      "rewardXP": 35
+    },
+    {
+      "id": "dm_sell_products",
+      "title": { "en": "Sell 5 Farm Products", "vi": "Bán 5 sản phẩm nông trại" },
+      "minLevel": 1,
+      "objective": { "kind": "sellItems", "targetId": null, "targetCount": 5 },
+      "rewardCoins": 110,
+      "rewardXP": 40
+    },
+    {
+      "id": "dm_deliver_orders",
+      "title": { "en": "Deliver 2 Village Orders", "vi": "Giao 2 đơn hàng cho làng" },
+      "minLevel": 1,
+      "objective": { "kind": "deliverOrder", "targetId": null, "targetCount": 2 },
+      "rewardCoins": 160,
+      "rewardXP": 60
+    },
+    {
+      "id": "dm_collect_eggs",
+      "title": { "en": "Collect 3 Eggs", "vi": "Thu thập 3 quả Trứng Gà" },
+      "minLevel": 2,
+      "objective": { "kind": "collectAnimalProduct", "targetId": "prod_egg", "targetCount": 3 },
+      "rewardCoins": 150,
+      "rewardXP": 55
+    },
+    {
+      "id": "dm_harvest_corn",
+      "title": { "en": "Harvest 8 Corn", "vi": "Thu hoạch 8 bắp Ngô" },
+      "minLevel": 2,
+      "objective": { "kind": "harvestCrop", "targetId": "crop_corn", "targetCount": 8 },
+      "rewardCoins": 140,
+      "rewardXP": 55
+    },
+    {
+      "id": "dm_craft_bakery",
+      "title": { "en": "Bake 2 Bakery Goods", "vi": "Nướng 2 sản phẩm Tiệm Bánh" },
+      "minLevel": 3,
+      "objective": { "kind": "craftAtBuilding", "targetId": "bakery", "targetCount": 2 },
+      "rewardCoins": 180,
+      "rewardXP": 70
+    },
+    {
+      "id": "dm_collect_milk",
+      "title": { "en": "Collect 3 Fresh Milk", "vi": "Thu thập 3 bình Sữa Tươi" },
+      "minLevel": 5,
+      "objective": { "kind": "collectAnimalProduct", "targetId": "prod_milk", "targetCount": 3 },
+      "rewardCoins": 220,
+      "rewardXP": 85
+    },
+    {
+      "id": "dm_harvest_tomato",
+      "title": { "en": "Harvest 5 Tomatoes", "vi": "Thu hoạch 5 quả Cà Chua" },
+      "minLevel": 8,
+      "objective": { "kind": "harvestCrop", "targetId": "crop_tomato", "targetCount": 5 },
+      "rewardCoins": 240,
+      "rewardXP": 95
+    },
+    {
+      "id": "dm_craft_juice",
+      "title": { "en": "Press 2 Fresh Juices", "vi": "Ép 2 ly Nước Ép" },
+      "minLevel": 9,
+      "objective": { "kind": "craftAtBuilding", "targetId": "juice_factory", "targetCount": 2 },
+      "rewardCoins": 280,
+      "rewardXP": 110
+    },
+    {
+      "id": "dm_harvest_strawberry",
+      "title": { "en": "Harvest 6 Strawberries", "vi": "Thu hoạch 6 quả Dâu Tây" },
+      "minLevel": 11,
+      "objective": { "kind": "harvestCrop", "targetId": "crop_strawberry", "targetCount": 6 },
+      "rewardCoins": 320,
+      "rewardXP": 130
+    },
+    {
+      "id": "dm_craft_jam",
+      "title": { "en": "Cook 2 Artisan Jams", "vi": "Nấu 2 hũ Mứt Thủ Công" },
+      "minLevel": 12,
+      "objective": { "kind": "craftAtBuilding", "targetId": "jam_factory", "targetCount": 2 },
+      "rewardCoins": 380,
+      "rewardXP": 150
+    }
+  ],
+  "dailyCompletionBonus": {
+    "rewardCoins": 200,
+    "rewardGems": 2,
+    "rewardXP": 80
+  },
+  "dailyRewards": [
+    { "day": 1, "rewardCoins": 100, "rewardGems": 0, "rewardItems": [{ "itemId": "seed_wheat", "quantity": 5 }], "label": { "en": "Day 1", "vi": "Ngày 1" } },
+    { "day": 2, "rewardCoins": 150, "rewardGems": 0, "rewardItems": [{ "itemId": "seed_carrot", "quantity": 4 }], "label": { "en": "Day 2", "vi": "Ngày 2" } },
+    { "day": 3, "rewardCoins": 200, "rewardGems": 2, "rewardItems": [{ "itemId": "feed_chicken", "quantity": 3 }], "label": { "en": "Day 3", "vi": "Ngày 3" } },
+    { "day": 4, "rewardCoins": 300, "rewardGems": 0, "rewardItems": [{ "itemId": "seed_corn", "quantity": 5 }], "label": { "en": "Day 4", "vi": "Ngày 4" } },
+    { "day": 5, "rewardCoins": 400, "rewardGems": 3, "rewardItems": [{ "itemId": "good_flour", "quantity": 4 }], "label": { "en": "Day 5", "vi": "Ngày 5" } },
+    { "day": 6, "rewardCoins": 600, "rewardGems": 0, "rewardItems": [{ "itemId": "good_bread", "quantity": 3 }], "label": { "en": "Day 6", "vi": "Ngày 6" } },
+    { "day": 7, "rewardCoins": 1000, "rewardGems": 10, "rewardItems": [], "label": { "en": "Day 7 Grand Gift", "vi": "Ngày 7 Quà Lớn" } }
+  ]
+}

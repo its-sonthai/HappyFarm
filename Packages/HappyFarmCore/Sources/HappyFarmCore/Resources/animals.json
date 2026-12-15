@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "animals": [
+    {
+      "id": "chicken",
+      "name": { "en": "Chicken", "vi": "Gà Mái" },
+      "penId": "pen_chicken",
+      "penName": { "en": "Chicken Coop", "vi": "Chuồng Gà" },
+      "penBuildCost": 150,
+      "penFootprint": { "width": 2, "height": 2 },
+      "animalCost": 80,
+      "feedItemId": "feed_chicken",
+      "productItemId": "prod_egg",
+      "productionDurationSeconds": 300,
+      "collectXP": 12,
+      "unlockLevel": 2,
+      "accentColorHex": "#FFF3D1",
+      "penTiers": [
+        { "tier": 1, "capacity": 3, "speedMultiplier": 1.0, "upgradeCostCoins": 0, "requiredLevel": 2 },
+        { "tier": 2, "capacity": 5, "speedMultiplier": 0.92, "upgradeCostCoins": 450, "requiredLevel": 8 },
+        { "tier": 3, "capacity": 6, "speedMultiplier": 0.85, "upgradeCostCoins": 1200, "requiredLevel": 17 }
+      ]
+    },
+    {
+      "id": "cow",
+      "name": { "en": "Cow", "vi": "Bò Sữa" },
+      "penId": "pen_cow",
+      "penName": { "en": "Cow Pasture", "vi": "Chuồng Bò" },
+      "penBuildCost": 450,
+      "penFootprint": { "width": 3, "height": 2 },
+      "animalCost": 220,
+      "feedItemId": "feed_cow",
+      "productItemId": "prod_milk",
+      "productionDurationSeconds": 720,
+      "collectXP": 22,
+      "unlockLevel": 5,
+      "accentColorHex": "#F5F2EB",
+      "penTiers": [
+        { "tier": 1, "capacity": 3, "speedMultiplier": 1.0, "upgradeCostCoins": 0, "requiredLevel": 5 },
+        { "tier": 2, "capacity": 4, "speedMultiplier": 0.92, "upgradeCostCoins": 900, "requiredLevel": 8 },
+        { "tier": 3, "capacity": 5, "speedMultiplier": 0.85, "upgradeCostCoins": 2100, "requiredLevel": 17 }
+      ]
+    },
+    {
+      "id": "duck",
+      "name": { "en": "Duck", "vi": "Vịt Cỏ" },
+      "penId": "pen_duck",
+      "penName": { "en": "Duck Pond", "vi": "Ao Vịt" },
+      "penBuildCost": 700,
+      "penFootprint": { "width": 2, "height": 2 },
+      "animalCost": 320,
+      "feedItemId": "feed_duck",
+      "productItemId": "prod_duck_egg",
+      "productionDurationSeconds": 960,
+      "collectXP": 28,
+      "unlockLevel": 7,
+      "accentColorHex": "#7CC6E8",
+      "penTiers": [
+        { "tier": 1, "capacity": 3, "speedMultiplier": 1.0, "upgradeCostCoins": 0, "requiredLevel": 7 },
+        { "tier": 2, "capacity": 4, "speedMultiplier": 0.92, "upgradeCostCoins": 1200, "requiredLevel": 8 },
+        { "tier": 3, "capacity": 5, "speedMultiplier": 0.85, "upgradeCostCoins": 2600, "requiredLevel": 17 }
+      ]
+    },
+    {
+      "id": "sheep",
+      "name": { "en": "Sheep", "vi": "Cừu Bông" },
+      "penId": "pen_sheep",
+      "penName": { "en": "Sheep Pen", "vi": "Chuồng Cừu" },
+      "penBuildCost": 1100,
+      "penFootprint": { "width": 3, "height": 2 },
+      "animalCost": 480,
+      "feedItemId": "feed_sheep",
+      "productItemId": "prod_wool",
+      "productionDurationSeconds": 1500,
+      "collectXP": 40,
+      "unlockLevel": 10,
+      "accentColorHex": "#ECEAE4",
+      "penTiers": [
+        { "tier": 1, "capacity": 3, "speedMultiplier": 1.0, "upgradeCostCoins": 0, "requiredLevel": 10 },
+        { "tier": 2, "capacity": 4, "speedMultiplier": 0.92, "upgradeCostCoins": 1800, "requiredLevel": 12 },
+        { "tier": 3, "capacity": 5, "speedMultiplier": 0.85, "upgradeCostCoins": 3400, "requiredLevel": 17 }
+      ]
+    },
+    {
+      "id": "goat",
+      "name": { "en": "Goat", "vi": "Dê Sữa" },
+      "penId": "pen_goat",
+      "penName": { "en": "Goat Meadow", "vi": "Chuồng Dê" },
+      "penBuildCost": 1800,
+      "penFootprint": { "width": 3, "height": 2 },
+      "animalCost": 750,
+      "feedItemId": "feed_goat",
+      "productItemId": "prod_goat_milk",
+      "productionDurationSeconds": 2100,
+      "collectXP": 55,
+      "unlockLevel": 15,
+      "accentColorHex": "#DFCBB5",
+      "penTiers": [
+        { "tier": 1, "capacity": 3, "speedMultiplier": 1.0, "upgradeCostCoins": 0, "requiredLevel": 15 },
+        { "tier": 2, "capacity": 4, "speedMultiplier": 0.92, "upgradeCostCoins": 2600, "requiredLevel": 17 },
+        { "tier": 3, "capacity": 5, "speedMultiplier": 0.85, "upgradeCostCoins": 4800, "requiredLevel": 21 }
+      ]
+    },
+    {
+      "id": "pig",
+      "name": { "en": "Pig", "vi": "Heo Tìm Nấm" },
+      "penId": "pen_pig",
+      "penName": { "en": "Pig Sty", "vi": "Chuồng Heo" },
+      "penBuildCost": 2600,
+      "penFootprint": { "width": 3, "height": 2 },
+      "animalCost": 1100,
+      "feedItemId": "feed_pig",
+      "productItemId": "prod_truffle",
+      "productionDurationSeconds": 2700,
+      "collectXP": 75,
+      "unlockLevel": 20,
+      "accentColorHex": "#F4A6B4",
+      "penTiers": [
+        { "tier": 1, "capacity": 2, "speedMultiplier": 1.0, "upgradeCostCoins": 0, "requiredLevel": 20 },
+        { "tier": 2, "capacity": 3, "speedMultiplier": 0.92, "upgradeCostCoins": 3600, "requiredLevel": 22 },
+        { "tier": 3, "capacity": 4, "speedMultiplier": 0.85, "upgradeCostCoins": 6200, "requiredLevel": 26 }
+      ]
+    }
+  ]
+}

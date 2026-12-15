@@ -1,0 +1,37 @@
+import Foundation
+
+public enum GameEvent: Equatable, Sendable {
+    case seedPurchased(cropId: String, quantity: Int, totalCost: Int)
+    case cropPlanted(plotId: UUID, cropId: String, xpGained: Int)
+    case cropWatered(plotId: UUID, cropId: String)
+    case cropHarvested(plotId: UUID, cropId: String, itemId: String, quantity: Int, xpGained: Int)
+
+    case penBuilt(penId: UUID, animalId: String)
+    case animalPurchased(penId: UUID, animalId: String)
+    case animalFed(penId: UUID, animalId: String, count: Int)
+    case animalProductCollected(penId: UUID, itemId: String, quantity: Int, xpGained: Int)
+
+    case productionBuildingBuilt(instanceId: UUID, buildingId: String)
+    case recipeEnqueued(instanceId: UUID, recipeId: String)
+    case productionCollected(instanceId: UUID, buildingId: String, itemId: String, quantity: Int, xpGained: Int)
+
+    case itemSold(itemId: String, quantity: Int, coinsEarned: Int)
+    case orderDelivered(orderId: UUID, coinsEarned: Int, xpGained: Int)
+    case storageUpgraded(bucket: StorageBucket, newCapacity: Int)
+    case zoneUnlocked(zoneId: String)
+    case decorationPlaced(decorationId: String, charmAdded: Int)
+
+    case leveledUp(newLevel: Int, rewardCoins: Int, rewardGems: Int, addedPlots: Int)
+    case mainQuestClaimed(questId: String)
+    case dailyMissionClaimed(missionId: String)
+    case dailyBonusClaimed
+    case dailyRewardClaimed(day: Int)
+}
+
+public struct CommandOutcome: Equatable, Sendable {
+    public let events: [GameEvent]
+
+    public init(events: [GameEvent] = []) {
+        self.events = events
+    }
+}

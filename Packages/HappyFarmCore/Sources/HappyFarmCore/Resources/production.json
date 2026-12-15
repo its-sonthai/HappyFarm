@@ -1,0 +1,382 @@
+{
+  "schemaVersion": 1,
+  "buildings": [
+    {
+      "id": "feed_mill",
+      "name": { "en": "Feed Mill", "vi": "Cối Xay & Thức Ăn" },
+      "buildCost": 120,
+      "unlockLevel": 2,
+      "footprint": { "width": 2, "height": 2 },
+      "defaultQueueSlots": 2,
+      "maxQueueSlots": 5,
+      "slotGemCosts": [15, 30, 50],
+      "maxOutputTray": 6,
+      "accentColorHex": "#D98A4E",
+      "upgradeTiers": [
+        { "level": 1, "speedMultiplier": 1.0, "upgradeCostCoins": 0, "requiredLevel": 2 },
+        { "level": 2, "speedMultiplier": 0.90, "upgradeCostCoins": 800, "requiredLevel": 13 },
+        { "level": 3, "speedMultiplier": 0.80, "upgradeCostCoins": 2200, "requiredLevel": 21 }
+      ]
+    },
+    {
+      "id": "bakery",
+      "name": { "en": "Bakery", "vi": "Tiệm Bánh" },
+      "buildCost": 350,
+      "unlockLevel": 3,
+      "footprint": { "width": 2, "height": 2 },
+      "defaultQueueSlots": 2,
+      "maxQueueSlots": 5,
+      "slotGemCosts": [15, 30, 50],
+      "maxOutputTray": 6,
+      "accentColorHex": "#E07A5F",
+      "upgradeTiers": [
+        { "level": 1, "speedMultiplier": 1.0, "upgradeCostCoins": 0, "requiredLevel": 3 },
+        { "level": 2, "speedMultiplier": 0.90, "upgradeCostCoins": 1200, "requiredLevel": 13 },
+        { "level": 3, "speedMultiplier": 0.80, "upgradeCostCoins": 3000, "requiredLevel": 21 }
+      ]
+    },
+    {
+      "id": "dairy_factory",
+      "name": { "en": "Dairy Factory", "vi": "Nhà Máy Sữa" },
+      "buildCost": 850,
+      "unlockLevel": 6,
+      "footprint": { "width": 2, "height": 2 },
+      "defaultQueueSlots": 2,
+      "maxQueueSlots": 5,
+      "slotGemCosts": [15, 30, 50],
+      "maxOutputTray": 6,
+      "accentColorHex": "#6CA6CD",
+      "upgradeTiers": [
+        { "level": 1, "speedMultiplier": 1.0, "upgradeCostCoins": 0, "requiredLevel": 6 },
+        { "level": 2, "speedMultiplier": 0.90, "upgradeCostCoins": 1800, "requiredLevel": 13 },
+        { "level": 3, "speedMultiplier": 0.80, "upgradeCostCoins": 4200, "requiredLevel": 21 }
+      ]
+    },
+    {
+      "id": "juice_factory",
+      "name": { "en": "Juice Factory", "vi": "Nhà Máy Nước Ép" },
+      "buildCost": 1400,
+      "unlockLevel": 9,
+      "footprint": { "width": 2, "height": 2 },
+      "defaultQueueSlots": 2,
+      "maxQueueSlots": 5,
+      "slotGemCosts": [15, 30, 50],
+      "maxOutputTray": 6,
+      "accentColorHex": "#F4A261",
+      "upgradeTiers": [
+        { "level": 1, "speedMultiplier": 1.0, "upgradeCostCoins": 0, "requiredLevel": 9 },
+        { "level": 2, "speedMultiplier": 0.90, "upgradeCostCoins": 2400, "requiredLevel": 13 },
+        { "level": 3, "speedMultiplier": 0.80, "upgradeCostCoins": 5000, "requiredLevel": 21 }
+      ]
+    },
+    {
+      "id": "jam_factory",
+      "name": { "en": "Jam Factory", "vi": "Nhà Máy Mứt" },
+      "buildCost": 2200,
+      "unlockLevel": 12,
+      "footprint": { "width": 2, "height": 2 },
+      "defaultQueueSlots": 2,
+      "maxQueueSlots": 5,
+      "slotGemCosts": [15, 30, 50],
+      "maxOutputTray": 6,
+      "accentColorHex": "#D95D78",
+      "upgradeTiers": [
+        { "level": 1, "speedMultiplier": 1.0, "upgradeCostCoins": 0, "requiredLevel": 12 },
+        { "level": 2, "speedMultiplier": 0.90, "upgradeCostCoins": 3200, "requiredLevel": 13 },
+        { "level": 3, "speedMultiplier": 0.80, "upgradeCostCoins": 6500, "requiredLevel": 21 }
+      ]
+    }
+  ],
+  "recipes": [
+    {
+      "id": "recipe_flour",
+      "buildingId": "feed_mill",
+      "inputs": [{ "itemId": "crop_wheat", "quantity": 2 }],
+      "output": { "itemId": "good_flour", "quantity": 1 },
+      "craftDurationSeconds": 60,
+      "craftXP": 10,
+      "unlockLevel": 2
+    },
+    {
+      "id": "recipe_feed_chicken",
+      "buildingId": "feed_mill",
+      "inputs": [
+        { "itemId": "crop_wheat", "quantity": 2 },
+        { "itemId": "crop_corn", "quantity": 1 }
+      ],
+      "output": { "itemId": "feed_chicken", "quantity": 3 },
+      "craftDurationSeconds": 60,
+      "craftXP": 8,
+      "unlockLevel": 2
+    },
+    {
+      "id": "recipe_feed_cow",
+      "buildingId": "feed_mill",
+      "inputs": [
+        { "itemId": "crop_corn", "quantity": 2 },
+        { "itemId": "crop_carrot", "quantity": 1 }
+      ],
+      "output": { "itemId": "feed_cow", "quantity": 3 },
+      "craftDurationSeconds": 120,
+      "craftXP": 12,
+      "unlockLevel": 5
+    },
+    {
+      "id": "recipe_feed_duck",
+      "buildingId": "feed_mill",
+      "inputs": [
+        { "itemId": "crop_rice", "quantity": 2 },
+        { "itemId": "crop_wheat", "quantity": 1 }
+      ],
+      "output": { "itemId": "feed_duck", "quantity": 3 },
+      "craftDurationSeconds": 150,
+      "craftXP": 14,
+      "unlockLevel": 7
+    },
+    {
+      "id": "recipe_feed_sheep",
+      "buildingId": "feed_mill",
+      "inputs": [
+        { "itemId": "crop_wheat", "quantity": 2 },
+        { "itemId": "crop_potato", "quantity": 2 }
+      ],
+      "output": { "itemId": "feed_sheep", "quantity": 3 },
+      "craftDurationSeconds": 180,
+      "craftXP": 18,
+      "unlockLevel": 10
+    },
+    {
+      "id": "recipe_feed_goat",
+      "buildingId": "feed_mill",
+      "inputs": [
+        { "itemId": "crop_carrot", "quantity": 2 },
+        { "itemId": "crop_sunflower", "quantity": 1 }
+      ],
+      "output": { "itemId": "feed_goat", "quantity": 3 },
+      "craftDurationSeconds": 240,
+      "craftXP": 24,
+      "unlockLevel": 15
+    },
+    {
+      "id": "recipe_feed_pig",
+      "buildingId": "feed_mill",
+      "inputs": [
+        { "itemId": "crop_potato", "quantity": 2 },
+        { "itemId": "crop_tomato", "quantity": 1 }
+      ],
+      "output": { "itemId": "feed_pig", "quantity": 3 },
+      "craftDurationSeconds": 300,
+      "craftXP": 28,
+      "unlockLevel": 20
+    },
+    {
+      "id": "recipe_bread",
+      "buildingId": "bakery",
+      "inputs": [{ "itemId": "good_flour", "quantity": 2 }],
+      "output": { "itemId": "good_bread", "quantity": 1 },
+      "craftDurationSeconds": 180,
+      "craftXP": 20,
+      "unlockLevel": 3
+    },
+    {
+      "id": "recipe_cornbread",
+      "buildingId": "bakery",
+      "inputs": [
+        { "itemId": "good_flour", "quantity": 1 },
+        { "itemId": "crop_corn", "quantity": 2 }
+      ],
+      "output": { "itemId": "good_cornbread", "quantity": 1 },
+      "craftDurationSeconds": 300,
+      "craftXP": 28,
+      "unlockLevel": 4
+    },
+    {
+      "id": "recipe_carrot_cake",
+      "buildingId": "bakery",
+      "inputs": [
+        { "itemId": "good_flour", "quantity": 1 },
+        { "itemId": "crop_carrot", "quantity": 2 },
+        { "itemId": "prod_egg", "quantity": 1 }
+      ],
+      "output": { "itemId": "good_carrot_cake", "quantity": 1 },
+      "craftDurationSeconds": 600,
+      "craftXP": 40,
+      "unlockLevel": 6
+    },
+    {
+      "id": "recipe_potato_pie",
+      "buildingId": "bakery",
+      "inputs": [
+        { "itemId": "good_flour", "quantity": 2 },
+        { "itemId": "crop_potato", "quantity": 2 },
+        { "itemId": "good_butter", "quantity": 1 }
+      ],
+      "output": { "itemId": "good_potato_pie", "quantity": 1 },
+      "craftDurationSeconds": 900,
+      "craftXP": 65,
+      "unlockLevel": 9
+    },
+    {
+      "id": "recipe_sunflower_loaf",
+      "buildingId": "bakery",
+      "inputs": [
+        { "itemId": "good_flour", "quantity": 2 },
+        { "itemId": "crop_sunflower", "quantity": 1 },
+        { "itemId": "prod_duck_egg", "quantity": 1 }
+      ],
+      "output": { "itemId": "good_sunflower_loaf", "quantity": 1 },
+      "craftDurationSeconds": 1080,
+      "craftXP": 85,
+      "unlockLevel": 16
+    },
+    {
+      "id": "recipe_pumpkin_pie",
+      "buildingId": "bakery",
+      "inputs": [
+        { "itemId": "good_flour", "quantity": 2 },
+        { "itemId": "crop_pumpkin", "quantity": 1 },
+        { "itemId": "prod_egg", "quantity": 1 },
+        { "itemId": "good_butter", "quantity": 1 }
+      ],
+      "output": { "itemId": "good_pumpkin_pie", "quantity": 1 },
+      "craftDurationSeconds": 1500,
+      "craftXP": 120,
+      "unlockLevel": 23
+    },
+    {
+      "id": "recipe_cheese",
+      "buildingId": "dairy_factory",
+      "inputs": [{ "itemId": "prod_milk", "quantity": 2 }],
+      "output": { "itemId": "good_cheese", "quantity": 1 },
+      "craftDurationSeconds": 480,
+      "craftXP": 45,
+      "unlockLevel": 6
+    },
+    {
+      "id": "recipe_butter",
+      "buildingId": "dairy_factory",
+      "inputs": [{ "itemId": "prod_milk", "quantity": 1 }],
+      "output": { "itemId": "good_butter", "quantity": 1 },
+      "craftDurationSeconds": 300,
+      "craftXP": 30,
+      "unlockLevel": 8
+    },
+    {
+      "id": "recipe_yogurt",
+      "buildingId": "dairy_factory",
+      "inputs": [
+        { "itemId": "prod_milk", "quantity": 1 },
+        { "itemId": "crop_strawberry", "quantity": 1 }
+      ],
+      "output": { "itemId": "good_yogurt", "quantity": 1 },
+      "craftDurationSeconds": 720,
+      "craftXP": 55,
+      "unlockLevel": 12
+    },
+    {
+      "id": "recipe_goat_cheese",
+      "buildingId": "dairy_factory",
+      "inputs": [{ "itemId": "prod_goat_milk", "quantity": 2 }],
+      "output": { "itemId": "good_goat_cheese", "quantity": 1 },
+      "craftDurationSeconds": 960,
+      "craftXP": 95,
+      "unlockLevel": 16
+    },
+    {
+      "id": "recipe_truffle_cheese",
+      "buildingId": "dairy_factory",
+      "inputs": [
+        { "itemId": "good_goat_cheese", "quantity": 1 },
+        { "itemId": "prod_truffle", "quantity": 1 }
+      ],
+      "output": { "itemId": "good_truffle_cheese", "quantity": 1 },
+      "craftDurationSeconds": 1800,
+      "craftXP": 165,
+      "unlockLevel": 24
+    },
+    {
+      "id": "recipe_tomato_juice",
+      "buildingId": "juice_factory",
+      "inputs": [{ "itemId": "crop_tomato", "quantity": 2 }],
+      "output": { "itemId": "good_tomato_juice", "quantity": 1 },
+      "craftDurationSeconds": 480,
+      "craftXP": 42,
+      "unlockLevel": 9
+    },
+    {
+      "id": "recipe_carrot_juice",
+      "buildingId": "juice_factory",
+      "inputs": [{ "itemId": "crop_carrot", "quantity": 3 }],
+      "output": { "itemId": "good_carrot_juice", "quantity": 1 },
+      "craftDurationSeconds": 360,
+      "craftXP": 30,
+      "unlockLevel": 10
+    },
+    {
+      "id": "recipe_strawberry_smoothie",
+      "buildingId": "juice_factory",
+      "inputs": [
+        { "itemId": "crop_strawberry", "quantity": 2 },
+        { "itemId": "prod_milk", "quantity": 1 }
+      ],
+      "output": { "itemId": "good_strawberry_smoothie", "quantity": 1 },
+      "craftDurationSeconds": 840,
+      "craftXP": 68,
+      "unlockLevel": 13
+    },
+    {
+      "id": "recipe_watermelon_juice",
+      "buildingId": "juice_factory",
+      "inputs": [{ "itemId": "crop_watermelon", "quantity": 2 }],
+      "output": { "itemId": "good_watermelon_juice", "quantity": 1 },
+      "craftDurationSeconds": 1080,
+      "craftXP": 92,
+      "unlockLevel": 19
+    },
+    {
+      "id": "recipe_strawberry_jam",
+      "buildingId": "jam_factory",
+      "inputs": [{ "itemId": "crop_strawberry", "quantity": 3 }],
+      "output": { "itemId": "good_strawberry_jam", "quantity": 1 },
+      "craftDurationSeconds": 900,
+      "craftXP": 70,
+      "unlockLevel": 12
+    },
+    {
+      "id": "recipe_tomato_relish",
+      "buildingId": "jam_factory",
+      "inputs": [
+        { "itemId": "crop_tomato", "quantity": 3 },
+        { "itemId": "crop_carrot", "quantity": 1 }
+      ],
+      "output": { "itemId": "good_tomato_relish", "quantity": 1 },
+      "craftDurationSeconds": 960,
+      "craftXP": 65,
+      "unlockLevel": 14
+    },
+    {
+      "id": "recipe_watermelon_jam",
+      "buildingId": "jam_factory",
+      "inputs": [
+        { "itemId": "crop_watermelon", "quantity": 2 },
+        { "itemId": "crop_strawberry", "quantity": 1 }
+      ],
+      "output": { "itemId": "good_watermelon_jam", "quantity": 1 },
+      "craftDurationSeconds": 1320,
+      "craftXP": 110,
+      "unlockLevel": 20
+    },
+    {
+      "id": "recipe_pumpkin_jam",
+      "buildingId": "jam_factory",
+      "inputs": [
+        { "itemId": "crop_pumpkin", "quantity": 2 },
+        { "itemId": "crop_sunflower", "quantity": 1 }
+      ],
+      "output": { "itemId": "good_pumpkin_jam", "quantity": 1 },
+      "craftDurationSeconds": 1800,
+      "craftXP": 145,
+      "unlockLevel": 25
+    }
+  ]
+}

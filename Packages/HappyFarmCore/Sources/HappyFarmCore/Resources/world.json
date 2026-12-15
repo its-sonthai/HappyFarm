@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "gridWidth": 32,
+  "gridHeight": 32,
+  "startingCoins": 200,
+  "startingGems": 15,
+  "startingSiloCapacity": 40,
+  "startingBarnCapacity": 40,
+  "storageUpgradeStep": 20,
+  "storageUpgradeBaseCost": 250,
+  "storageUpgradeGrowthFactor": 1.65,
+  "maxStorageUpgradeLevel": 10,
+  "orderBoardBonusMultiplier": 1.2,
+  "orderBoardXPMultiplier": 1.5,
+  "orderBoardSlotCount": 6,
+  "freeSpeedUpThresholdSeconds": 15,
+  "startingUnlockedRect": { "x": 10, "y": 10, "width": 12, "height": 12 },
+  "farmhouseRect": { "x": 10, "y": 10, "width": 3, "height": 3 },
+  "orderBoardRect": { "x": 10, "y": 18, "width": 2, "height": 2 },
+  "startingPlots": [
+    { "x": 14, "y": 13 },
+    { "x": 15, "y": 13 },
+    { "x": 16, "y": 13 },
+    { "x": 14, "y": 14 },
+    { "x": 15, "y": 14 },
+    { "x": 16, "y": 14 }
+  ],
+  "startingItems": [
+    { "itemId": "seed_wheat", "quantity": 4 },
+    { "itemId": "seed_carrot", "quantity": 2 }
+  ],
+  "landZones": [
+    {
+      "id": "zone_east_meadow",
+      "name": { "en": "East Meadow", "vi": "Đồng Cỏ Đông" },
+      "rect": { "x": 22, "y": 10, "width": 8, "height": 12 },
+      "unlockLevel": 5,
+      "costCoins": 600
+    },
+    {
+      "id": "zone_south_creek",
+      "name": { "en": "South Creek", "vi": "Suối Nam" },
+      "rect": { "x": 10, "y": 22, "width": 12, "height": 8 },
+      "unlockLevel": 9,
+      "costCoins": 1500
+    },
+    {
+      "id": "zone_west_orchard",
+      "name": { "en": "West Orchard", "vi": "Vườn Tây" },
+      "rect": { "x": 2, "y": 10, "width": 8, "height": 12 },
+      "unlockLevel": 13,
+      "costCoins": 3200
+    },
+    {
+      "id": "zone_north_hill",
+      "name": { "en": "North Hill", "vi": "Đồi Bắc" },
+      "rect": { "x": 10, "y": 2, "width": 12, "height": 8 },
+      "unlockLevel": 17,
+      "costCoins": 6000
+    },
+    {
+      "id": "zone_sunny_terrace",
+      "name": { "en": "Sunny Terrace", "vi": "Thềm Nắng" },
+      "rect": { "x": 22, "y": 22, "width": 8, "height": 8 },
+      "unlockLevel": 21,
+      "costCoins": 10500
+    },
+    {
+      "id": "zone_golden_grove",
+      "name": { "en": "Golden Grove", "vi": "Rừng Vàng" },
+      "rect": { "x": 2, "y": 2, "width": 8, "height": 8 },
+      "unlockLevel": 25,
+      "costCoins": 18000
+    }
+  ],
+  "decorations": [
+    { "id": "deco_wood_fence", "name": { "en": "Wooden Fence", "vi": "Hàng Rào Gỗ" }, "costCoins": 35, "costGems": 0, "unlockLevel": 4, "charmScore": 3, "footprint": { "width": 1, "height": 1 }, "accentColorHex": "#A6754B" },
+    { "id": "deco_stone_path", "name": { "en": "Cobble Path", "vi": "Đường Lát Đá" }, "costCoins": 25, "costGems": 0, "unlockLevel": 4, "charmScore": 2, "footprint": { "width": 1, "height": 1 }, "accentColorHex": "#C8BFA8" },
+    { "id": "deco_daisy_patch", "name": { "en": "Daisy Flowerbed", "vi": "Khóm Hoa Cúc" }, "costCoins": 60, "costGems": 0, "unlockLevel": 4, "charmScore": 5, "footprint": { "width": 1, "height": 1 }, "accentColorHex": "#F9E076" },
+    { "id": "deco_flower_arch", "name": { "en": "Flower Arch", "vi": "Vòm Hoa" }, "costCoins": 180, "costGems": 0, "unlockLevel": 7, "charmScore": 12, "footprint": { "width": 2, "height": 1 }, "accentColorHex": "#F48FB1" },
+    { "id": "deco_garden_lamp", "name": { "en": "Warm Garden Lamp", "vi": "Đèn Vườn Ấm Áp" }, "costCoins": 140, "costGems": 0, "unlockLevel": 7, "charmScore": 10, "footprint": { "width": 1, "height": 1 }, "accentColorHex": "#FFD166" },
+    { "id": "deco_cozy_well", "name": { "en": "Stone Wishing Well", "vi": "Giếng Nước Cổ" }, "costCoins": 360, "costGems": 0, "unlockLevel": 11, "charmScore": 20, "footprint": { "width": 2, "height": 2 }, "accentColorHex": "#8FA7B3" },
+    { "id": "deco_garden_bench", "name": { "en": "Oak Garden Bench", "vi": "Ghế Gỗ Công Viên" }, "costCoins": 240, "costGems": 0, "unlockLevel": 11, "charmScore": 15, "footprint": { "width": 2, "height": 1 }, "accentColorHex": "#B07D52" },
+    { "id": "deco_mini_windmill", "name": { "en": "Mini Windmill", "vi": "Cối Xay Gió Mini" }, "costCoins": 750, "costGems": 0, "unlockLevel": 15, "charmScore": 35, "footprint": { "width": 2, "height": 2 }, "accentColorHex": "#E9C46A" },
+    { "id": "deco_cozy_cafe", "name": { "en": "Garden Tea Table", "vi": "Bàn Trà Sân Vườn" }, "costCoins": 900, "costGems": 0, "unlockLevel": 17, "charmScore": 42, "footprint": { "width": 2, "height": 2 }, "accentColorHex": "#E76F51" },
+    { "id": "deco_pond_bridge", "name": { "en": "Wooden Footbridge", "vi": "Cầu Gỗ Nhỏ" }, "costCoins": 1100, "costGems": 0, "unlockLevel": 19, "charmScore": 48, "footprint": { "width": 2, "height": 1 }, "accentColorHex": "#9C6644" },
+    { "id": "deco_lantern_post", "name": { "en": "Festival Lanterns", "vi": "Đèn Lồng Lễ Hội" }, "costCoins": 0, "costGems": 12, "unlockLevel": 19, "charmScore": 45, "footprint": { "width": 1, "height": 1 }, "accentColorHex": "#FF6B6B" },
+    { "id": "deco_hot_air_balloon", "name": { "en": "Cozy Hot Air Balloon", "vi": "Khinh Khí Cầu Mini" }, "costCoins": 2200, "costGems": 0, "unlockLevel": 23, "charmScore": 85, "footprint": { "width": 2, "height": 2 }, "accentColorHex": "#5BC0EB" },
+    { "id": "deco_village_gazebo", "name": { "en": "Village Gazebo", "vi": "Chòi Nghỉ Làng" }, "costCoins": 2800, "costGems": 0, "unlockLevel": 26, "charmScore": 100, "footprint": { "width": 2, "height": 2 }, "accentColorHex": "#FFF1D0" },
+    { "id": "deco_festival_fountain", "name": { "en": "Festival Fountain", "vi": "Đài Phun Nước Lễ Hội" }, "costCoins": 3600, "costGems": 0, "unlockLevel": 28, "charmScore": 130, "footprint": { "width": 2, "height": 2 }, "accentColorHex": "#72DDF7" },
+    { "id": "deco_cozy_doghouse", "name": { "en": "Cozy Doghouse", "vi": "Nhà Cún Cưng" }, "costCoins": 0, "costGems": 25, "unlockLevel": 1, "charmScore": 30, "footprint": { "width": 1, "height": 1 }, "accentColorHex": "#D97B48" }
+  ]
+}
