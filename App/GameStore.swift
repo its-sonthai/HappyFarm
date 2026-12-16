@@ -26,6 +26,13 @@ public final class GameStore {
     public var selectedPlotId: UUID?
     public var selectedPenId: UUID?
     public var selectedBuildingId: UUID?
+
+    // Phase 6: Interactive Build Mode State (Select / Place / Move / Rotate / Remove / Confirm / Cancel)
+    public var buildModeCatalogDecorationId: String?
+    public var buildModeSelectedPlacedId: UUID?
+    public var buildModePreviewOrigin: GridCoord?
+    public var buildModePreviewRotation: Int = 0
+    public var buildModePreviewValid: Bool = false
     public private(set) var storageOpenSignal: Int = 0
     public private(set) var marketOpenSignal: Int = 0
     public private(set) var settingsOpenSignal: Int = 0
@@ -98,6 +105,121 @@ public final class GameStore {
         selectedPlotId = nil
         selectedPenId = nil
         selectedBuildingId = nil
+        if activeTool != .buildMode {
+            exitBuildMode()
+        }
+    }
+
+    public func enterBuildMode(selecting decorationId: String? = nil) {
+        activeTool = .buildMode
+        buildModeCatalogDecorationId = decorationId
+        buildModeSelectedPlacedId = nil
+        buildModePreviewOrigin = nil
+        buildModePreviewRotation = 0
+        buildModePreviewValid = false
+        scene.hideBuildPreview()
+    }
+
+    public func exitBuildMode() {
+        buildModeCatalogDecorationId = nil
+        buildModeSelectedPlacedId = nil
+        buildModePreviewOrigin = nil
+        buildModePreviewRotation = 0
+        buildModePreviewValid = false
+        scene.hideBuildPreview()
+        if activeTool == .buildMode {
+            activeTool = .inspect
+        }
+    }
+
+    public func selectBuildCatalogDecoration(_ decorationId: String) {
+        activeTool = .buildMode
+        buildModeCatalogDecorationId = decorationId
+        buildModeSelectedPlacedId = nil
+        buildModePreviewRotation = 0
+        if let origin = buildModePreviewOrigin {
+            refreshBuildPreview(at: origin)
+        } else {
+            scene.hideBuildPreview()
+        }
+    }
+
+    public func rotateBuildSelection() {
+        if let placedId = buildModeSelectedPlacedId, buildModePreviewOrigin == nil {
+            _ = dispatch(.rotateDecoration(instanceId: placedId))
+            return
+        }
+        buildModePreviewRotation = (buildModePreviewRotation + 1) % 4
+        if let origin = buildModePreviewOrigin {
+            refreshBuildPreview(at: origin)
+        }
+    }
+
+    public func confirmBuildPreview() {
+        guard let origin = buildModePreviewOrigin, buildModePreviewValid else { return }
+        if let placedId = buildModeSelectedPlacedId {
+            let res = dispatch(.moveDecoration(instanceId: placedId, to: origin, rotation: buildModePreviewRotation))
+            if case .success = res {
+                buildModeSelectedPlacedId = nil
+                buildModePreviewOrigin = nil
+                scene.hideBuildPreview()
+            }
+        } else if let decoId = buildModeCatalogDecorationId {
+            let res = dispatch(.placeDecoration(decorationId: decoId, origin: origin, rotation: buildModePreviewRotation))
+            if case .success = res {
+                buildModePreviewOrigin = nil
+                scene.hideBuildPreview()
+                if state.storage.storedDecorations[decoId, default: 0] == 0 {
+                    buildModeCatalogDecorationId = nil
+                }
+            }
+        }
+    }
+
+    public func removeSelectedBuildDecoration() {
+        guard let placedId = buildModeSelectedPlacedId else { return }
+        _ = dispatch(.removePlacedDecoration(instanceId: placedId))
+        buildModeSelectedPlacedId = nil
+        buildModePreviewOrigin = nil
+        scene.hideBuildPreview()
+    }
+
+    private func refreshBuildPreview(at origin: GridCoord) {
+        let decoId: String?
+        let ignoringId: UUID?
+        if let placedId = buildModeSelectedPlacedId, let placed = state.world.decorations[placedId] {
+            decoId = placed.decorationId
+            ignoringId = placedId
+        } else {
+            decoId = buildModeCatalogDecorationId
+            ignoringId = nil
+        }
+
+        guard let decoId, let def = catalog.decoration(id: decoId) else {
+            scene.hideBuildPreview()
+            buildModePreviewOrigin = nil
+            buildModePreviewValid = false
+            return
+        }
+
+        let probe = PlacedDecorationState(id: ignoringId ?? UUID(), decorationId: decoId, origin: origin, rotation: buildModePreviewRotation)
+        let rect = WorldLayoutQueries.decorationRect(for: probe, definition: def)
+        let valid: Bool
+        if case .success = WorldLayoutQueries.validatePlacement(rect: rect, in: state, catalog: catalog, ignoringEntityId: ignoringId) {
+            valid = true
+        } else {
+            valid = false
+        }
+
+        buildModePreviewOrigin = origin
+        buildModePreviewValid = valid
+        scene.showBuildPreview(
+            spriteName: FarmArtCatalog.decorationSpriteName(decorationId: decoId),
+            origin: origin,
+            footprint: def.footprint,
+            rotation: buildModePreviewRotation,
+            isValid: valid
+        )
     }
 
     public func openBuilding(_ instanceId: UUID) {
@@ -453,6 +575,17 @@ public final class GameStore {
 
         case .tappedObstacle(let obstacleId):
             handleObstacleTap(obstacleId: obstacleId)
+
+        case .tappedDecoration(let instanceId):
+            if activeTool == .buildMode, let placed = state.world.decorations[instanceId] {
+                CozyHaptics.lightTap()
+                CozyAudioService.shared.play(.tap)
+                buildModeSelectedPlacedId = instanceId
+                buildModeCatalogDecorationId = nil
+                buildModePreviewRotation = placed.rotation
+                buildModePreviewOrigin = nil
+                scene.hideBuildPreview()
+            }
         }
     }
 
@@ -526,6 +659,12 @@ public final class GameStore {
                 }
             }
 
+        case .buildMode:
+            if buildModeCatalogDecorationId != nil || buildModeSelectedPlacedId != nil {
+                CozyHaptics.lightTap()
+                refreshBuildPreview(at: coord)
+            }
+
         default:
             clearSelections()
         }
@@ -565,7 +704,7 @@ public final class GameStore {
         case .shovel:
             _ = dispatch(.untillPlot(plotId: plotId))
 
-        case .hoe, .axe, .pickaxe, .placeNewPlot, .placeAnimalPen, .placeProductionBuilding, .placeDecoration:
+        case .hoe, .axe, .pickaxe, .buildMode, .placeNewPlot, .placeAnimalPen, .placeProductionBuilding, .placeDecoration:
             break
         }
     }

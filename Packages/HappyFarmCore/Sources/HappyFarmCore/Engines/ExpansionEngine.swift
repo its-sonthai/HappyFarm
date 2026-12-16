@@ -54,6 +54,10 @@ public enum ExpansionEngine {
         }
 
         state.world.unlockedZoneIds.insert(zoneId)
+        // Clear any perimeter boundary obstacles assigned to this newly unlocked zone
+        for (obsId, obs) in state.world.naturalObstacles where obs.zoneId == zoneId {
+            state.world.naturalObstacles.removeValue(forKey: obsId)
+        }
         return .success([.zoneUnlocked(zoneId: zoneId)])
     }
 
@@ -90,6 +94,7 @@ public enum ExpansionEngine {
     public static func placeDecoration(
         decorationId: String,
         origin: GridCoord,
+        rotation: Int = 0,
         state: inout FarmState,
         catalog: GameCatalog
     ) -> Result<[GameEvent], GameError> {
@@ -101,7 +106,8 @@ public enum ExpansionEngine {
             return .failure(.insufficientItems(itemId: decorationId, required: 1, available: 0))
         }
 
-        let rect = GridRect(origin: origin, size: deco.footprint)
+        let candidate = PlacedDecorationState(id: UUID(), decorationId: decorationId, origin: origin, rotation: rotation)
+        let rect = WorldLayoutQueries.decorationRect(for: candidate, definition: deco)
         if case .failure(let error) = WorldLayoutQueries.validatePlacement(rect: rect, in: state, catalog: catalog) {
             return .failure(error)
         }
@@ -113,9 +119,101 @@ public enum ExpansionEngine {
             state.storage.storedDecorations[decorationId] = remaining
         }
 
-        let placed = PlacedDecorationState(id: UUID(), decorationId: decorationId, origin: origin)
-        state.world.decorations[placed.id] = placed
+        state.world.decorations[candidate.id] = candidate
         return .success([.decorationPlaced(decorationId: decorationId, charmAdded: deco.charmScore)])
+    }
+
+    public static func moveDecoration(
+        instanceId: UUID,
+        to origin: GridCoord,
+        rotation: Int? = nil,
+        state: inout FarmState,
+        catalog: GameCatalog
+    ) -> Result<[GameEvent], GameError> {
+        guard var placed = state.world.decorations[instanceId],
+              let deco = catalog.decoration(id: placed.decorationId) else {
+            return .failure(.entityNotFound(instanceId))
+        }
+        placed.origin = origin
+        if let rotation {
+            placed.rotation = ((rotation % 4) + 4) % 4
+        }
+        let rect = WorldLayoutQueries.decorationRect(for: placed, definition: deco)
+        if case .failure(let error) = WorldLayoutQueries.validatePlacement(
+            rect: rect,
+            in: state,
+            catalog: catalog,
+            ignoringEntityId: instanceId
+        ) {
+            return .failure(error)
+        }
+        state.world.decorations[instanceId] = placed
+        return .success([.structureMoved(instanceId: instanceId, origin: origin)])
+    }
+
+    public static func rotateDecoration(
+        instanceId: UUID,
+        state: inout FarmState,
+        catalog: GameCatalog
+    ) -> Result<[GameEvent], GameError> {
+        guard let placed = state.world.decorations[instanceId] else {
+            return .failure(.entityNotFound(instanceId))
+        }
+        return moveDecoration(
+            instanceId: instanceId,
+            to: placed.origin,
+            rotation: (placed.rotation + 1) % 4,
+            state: &state,
+            catalog: catalog
+        )
+    }
+
+    public static func moveBuilding(
+        instanceId: UUID,
+        to origin: GridCoord,
+        state: inout FarmState,
+        catalog: GameCatalog
+    ) -> Result<[GameEvent], GameError> {
+        guard var building = state.world.buildings[instanceId],
+              let def = catalog.building(id: building.buildingId) else {
+            return .failure(.entityNotFound(instanceId))
+        }
+        let rect = GridRect(origin: origin, size: def.footprint)
+        if case .failure(let error) = WorldLayoutQueries.validatePlacement(
+            rect: rect,
+            in: state,
+            catalog: catalog,
+            ignoringEntityId: instanceId
+        ) {
+            return .failure(error)
+        }
+        building.origin = origin
+        state.world.buildings[instanceId] = building
+        return .success([.structureMoved(instanceId: instanceId, origin: origin)])
+    }
+
+    public static func movePen(
+        penId: UUID,
+        to origin: GridCoord,
+        state: inout FarmState,
+        catalog: GameCatalog
+    ) -> Result<[GameEvent], GameError> {
+        guard var pen = state.world.pens[penId],
+              let def = catalog.animal(id: pen.animalId) else {
+            return .failure(.entityNotFound(penId))
+        }
+        let rect = GridRect(origin: origin, size: def.penFootprint)
+        if case .failure(let error) = WorldLayoutQueries.validatePlacement(
+            rect: rect,
+            in: state,
+            catalog: catalog,
+            ignoringEntityId: penId
+        ) {
+            return .failure(error)
+        }
+        pen.origin = origin
+        state.world.pens[penId] = pen
+        return .success([.structureMoved(instanceId: penId, origin: origin)])
     }
 
     public static func removePlacedDecoration(

@@ -68,4 +68,48 @@ final class GridAndTerrainEngineTests: XCTestCase {
         XCTAssertNil(state.world.naturalObstacles[bush.id])
         XCTAssertEqual(state.world.expansionMaterials["wood"], woodBefore + 1)
     }
+
+    func testPhase6BuildModePlaceMoveRotateRemoveAndExpansionPreservesOldEntities() throws {
+        let catalog = try GameCatalog.loadBundled()
+        let clock = MutableTestClock(initialDate: Date(timeIntervalSince1970: 1_760_000_000))
+        var state = InitialFarmStateFactory.makeInitialState(catalog: catalog, now: clock.now(), language: .en)
+        state.player.level = 11
+        state.player.coins = 5000
+
+        // Buy & place a 2x1 Garden Bench (deco_garden_bench) rotated 90 degrees (rotation: 1 -> 1x2 footprint!)
+        _ = try GameEngine.apply(.buyDecoration(decorationId: "deco_garden_bench"), to: &state, catalog: catalog, now: clock.now()).get()
+        _ = try GameEngine.apply(.placeDecoration(decorationId: "deco_garden_bench", origin: GridCoord(x: 18, y: 12), rotation: 1), to: &state, catalog: catalog, now: clock.now()).get()
+
+        let benchId = try XCTUnwrap(state.world.decorations.keys.first)
+        XCTAssertEqual(state.world.decorations[benchId]?.rotation, 1)
+
+        // Rotate again (1 -> 2, footprint 2x1) & Move to a new open tile (16, 16)
+        _ = try GameEngine.apply(.rotateDecoration(instanceId: benchId), to: &state, catalog: catalog, now: clock.now()).get()
+        XCTAssertEqual(state.world.decorations[benchId]?.rotation, 2)
+
+        _ = try GameEngine.apply(.moveDecoration(instanceId: benchId, to: GridCoord(x: 16, y: 16), rotation: 0), to: &state, catalog: catalog, now: clock.now()).get()
+        XCTAssertEqual(state.world.decorations[benchId]?.origin, GridCoord(x: 16, y: 16))
+
+        // Reject moving on top of Farmhouse courtyard!
+        let badMove = GameEngine.apply(.moveDecoration(instanceId: benchId, to: GridCoord(x: 11, y: 11), rotation: 0), to: &state, catalog: catalog, now: clock.now())
+        guard case .failure(.tileOccupied) = badMove else {
+            return XCTFail("Build Mode must reject placing/moving over Farmhouse")
+        }
+
+        // Unlock East Meadow zone -> preserves bench & existing plots, opens new tiles cleanly!
+        let plotsBefore = state.world.plots
+        _ = try GameEngine.apply(.unlockLandZone(zoneId: "zone_east_meadow"), to: &state, catalog: catalog, now: clock.now()).get()
+        XCTAssertEqual(state.world.plots, plotsBefore)
+        XCTAssertNotNil(state.world.decorations[benchId])
+        XCTAssertTrue(WorldLayoutQueries.isTileUnlocked(GridCoord(x: 24, y: 14), state: state, catalog: catalog))
+
+        // Move bench into newly unlocked East Meadow!
+        _ = try GameEngine.apply(.moveDecoration(instanceId: benchId, to: GridCoord(x: 24, y: 14), rotation: 0), to: &state, catalog: catalog, now: clock.now()).get()
+        XCTAssertEqual(state.world.decorations[benchId]?.origin, GridCoord(x: 24, y: 14))
+
+        // Remove returns bench safely to storedDecorations inventory
+        _ = try GameEngine.apply(.removePlacedDecoration(instanceId: benchId), to: &state, catalog: catalog, now: clock.now()).get()
+        XCTAssertNil(state.world.decorations[benchId])
+        XCTAssertEqual(state.storage.storedDecorations["deco_garden_bench"], 1)
+    }
 }

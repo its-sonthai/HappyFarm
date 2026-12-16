@@ -36,10 +36,14 @@ public enum FarmCommand: Equatable, Sendable {
     case trashOrder(orderId: UUID)
     case upgradeStorage(bucket: StorageBucket)
 
-    // Expansion & Decorations
+    // Expansion & Decorations (Build Mode)
     case unlockLandZone(zoneId: String)
     case buyDecoration(decorationId: String)
-    case placeDecoration(decorationId: String, origin: GridCoord)
+    case placeDecoration(decorationId: String, origin: GridCoord, rotation: Int = 0)
+    case moveDecoration(instanceId: UUID, to: GridCoord, rotation: Int? = nil)
+    case rotateDecoration(instanceId: UUID)
+    case moveBuilding(instanceId: UUID, to: GridCoord)
+    case movePen(penId: UUID, to: GridCoord)
     case removePlacedDecoration(instanceId: UUID)
 
     // Quests & Daily

@@ -38,6 +38,7 @@ public enum GameEvent: Equatable, Sendable {
     case tileTilled(plotId: UUID, coord: GridCoord)
     case plotUntilled(coord: GridCoord)
     case obstacleCleared(obstacleId: UUID, kind: NaturalObstacleKind, coord: GridCoord, materialId: String, materialAmount: Int, coinsEarned: Int)
+    case structureMoved(instanceId: UUID, origin: GridCoord)
 }
 
 public struct CommandOutcome: Equatable, Sendable {

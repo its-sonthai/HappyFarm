@@ -120,8 +120,20 @@ public enum GameEngine {
         case .buyDecoration(let decorationId):
             result = ExpansionEngine.buyDecoration(decorationId: decorationId, state: &working, catalog: catalog)
 
-        case .placeDecoration(let decorationId, let origin):
-            result = ExpansionEngine.placeDecoration(decorationId: decorationId, origin: origin, state: &working, catalog: catalog)
+        case .placeDecoration(let decorationId, let origin, let rotation):
+            result = ExpansionEngine.placeDecoration(decorationId: decorationId, origin: origin, rotation: rotation, state: &working, catalog: catalog)
+
+        case .moveDecoration(let instanceId, let origin, let rotation):
+            result = ExpansionEngine.moveDecoration(instanceId: instanceId, to: origin, rotation: rotation, state: &working, catalog: catalog)
+
+        case .rotateDecoration(let instanceId):
+            result = ExpansionEngine.rotateDecoration(instanceId: instanceId, state: &working, catalog: catalog)
+
+        case .moveBuilding(let instanceId, let origin):
+            result = ExpansionEngine.moveBuilding(instanceId: instanceId, to: origin, state: &working, catalog: catalog)
+
+        case .movePen(let penId, let origin):
+            result = ExpansionEngine.movePen(penId: penId, to: origin, state: &working, catalog: catalog)
 
         case .removePlacedDecoration(let instanceId):
             result = ExpansionEngine.removePlacedDecoration(instanceId: instanceId, state: &working)

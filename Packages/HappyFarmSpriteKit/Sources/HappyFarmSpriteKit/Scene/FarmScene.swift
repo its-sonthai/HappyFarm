@@ -24,6 +24,7 @@ public final class FarmScene: SKScene {
     private let cameraNode = SKCameraNode()
     public let atmosphere: FarmAtmosphereController
     public let wildlife = AmbientWildlifeController()
+    public let buildPreviewNode = BuildModePreviewNode()
 
     // Persistent scene entities (never destroyed unnecessarily on state ticks)
     public private(set) var plotNodes: [UUID: PlotNode] = [:]
@@ -43,6 +44,7 @@ public final class FarmScene: SKScene {
     private var plotIdByCoord: [GridCoord: UUID] = [:]
     private var penIdByCoord: [GridCoord: UUID] = [:]
     private var buildingIdByCoord: [GridCoord: UUID] = [:]
+    private var decorationIdByCoord: [GridCoord: UUID] = [:]
     private var obstacleIdByCoord: [GridCoord: UUID] = [:]
 
     private var lastUnlockedZonesSignature: Set<String> = []
@@ -87,6 +89,9 @@ public final class FarmScene: SKScene {
         addChild(worldEntityLayer)
         addChild(foregroundLayer)
         addChild(fxLayer)
+
+        buildPreviewNode.zPosition = 55_000
+        addChild(buildPreviewNode)
 
         farmerNode.zPosition = projection.ySortedZPosition(worldY: farmerNode.position.y, tieBreaker: 2.0)
         worldEntityLayer.addChild(farmerNode)
@@ -167,6 +172,27 @@ public final class FarmScene: SKScene {
     public func callCompanionToFarmer() {
         companionPetNode?.forceRepathNow()
         companionPetNode?.triggerPlayfulReaction(duration: 0.45)
+    }
+
+    public func showBuildPreview(
+        spriteName: String,
+        origin: GridCoord,
+        footprint: GridSize,
+        rotation: Int,
+        isValid: Bool
+    ) {
+        buildPreviewNode.updatePreview(
+            spriteName: spriteName,
+            origin: origin,
+            footprint: footprint,
+            rotation: rotation,
+            isValid: isValid,
+            projection: projection
+        )
+    }
+
+    public func hideBuildPreview() {
+        buildPreviewNode.clear()
     }
 
     public func pulseCameraCelebration() {
@@ -350,9 +376,14 @@ public final class FarmScene: SKScene {
             decorationNodes.removeValue(forKey: existingId)
         }
 
+        var nextDecoCoords: [GridCoord: UUID] = [:]
         for (instanceId, placed) in state.world.decorations {
             guard let def = catalog.decoration(id: placed.decorationId) else { continue }
-            let rect = GridRect(origin: placed.origin, size: def.footprint)
+            let rect = WorldLayoutQueries.decorationRect(for: placed, definition: def)
+            for coord in rect.allCoords {
+                nextDecoCoords[coord] = instanceId
+            }
+
             let isFlatPath = def.id == "deco_stone_path"
             let node: SKNode
             if let existing = decorationNodes[instanceId] {
@@ -374,6 +405,7 @@ public final class FarmScene: SKScene {
 
             let center = worldCenter(for: rect)
             node.position = center
+            node.xScale = (placed.rotation % 2 != 0) ? -1.0 : 1.0
             if isFlatPath {
                 let front = GridCoord(x: rect.maxXExclusive - 1, y: rect.maxYExclusive - 1)
                 node.zPosition = projection.zPosition(for: front, layer: .groundOverlay)
@@ -381,6 +413,7 @@ public final class FarmScene: SKScene {
                 node.zPosition = projection.ySortedZPosition(worldY: frontGroundY(for: rect), tieBreaker: 0.5)
             }
         }
+        decorationIdByCoord = nextDecoCoords
     }
 
     private func syncNaturalObstacles(state: FarmState) {
@@ -527,6 +560,11 @@ public final class FarmScene: SKScene {
            let pet = companionPetNode,
            hypot(point.x - pet.position.x, point.y - (pet.position.y + 18)) <= 34.0 {
             onInteraction?(.tappedCompanionPet(pet.petId))
+            return
+        }
+
+        if activeTool == .buildMode, let decoId = decorationIdByCoord[coord] {
+            onInteraction?(.tappedDecoration(decoId))
             return
         }
 
