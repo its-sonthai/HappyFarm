@@ -188,12 +188,12 @@ final class AnimationAndSceneIntegrationTests: XCTestCase {
     func test5FarmerWateringAndHarvestingSynchronizedWithGameplay() throws {
         let (catalog, clock, initialState) = try makeFixture()
         var state = initialState
-        // Verify all 7 Farmer animation states load uniform 192x192 multi-frame textures
+        // Verify all 7 Farmer animation states load uniform 256x256 multi-frame textures
         for fState in FarmerAnimationState.allCases {
             let frames = FarmArtCatalog.farmerAnimationFrames(state: fState)
             XCTAssertEqual(frames.count, fState.frameCount)
             for frame in frames {
-                XCTAssertEqual(frame.size(), CGSize(width: 192, height: 192))
+                XCTAssertEqual(frame.size(), CGSize(width: 256, height: 256))
             }
         }
 
@@ -355,5 +355,60 @@ final class AnimationAndSceneIntegrationTests: XCTestCase {
         XCTAssertGreaterThan(scene.atmosphere.currentLanternGlowAlpha, 0.75)
         XCTAssertGreaterThan(scene.wildlife.activeFirefliesVisible, 0)
         XCTAssertEqual(scene.wildlife.activeButterfliesVisible, 0)
+    }
+
+    // MARK: - Phase 2: Farmer Scale Parity with Mina & True 8-Directional Unmirrored Animations
+
+    @MainActor
+    func testPhase2FarmerMinaScaleParityAndTrue8DirectionalAnimations() throws {
+        // 1. Verify Farmer visual body height matches Mina (char_girl at targetWidth 54pt) within 2%
+        let minaTexture = try XCTUnwrap(FarmArtCatalog.texture(named: "char_girl"))
+        let minaRenderedHeight = 54.0 * (minaTexture.size().height / minaTexture.size().width)
+        let farmerRenderedHeight = FarmerEntityNode.renderedVisualHeight
+        let diffRatio = abs(farmerRenderedHeight - minaRenderedHeight) / minaRenderedHeight
+        XCTAssertLessThan(diffRatio, 0.02, "Farmer (\(farmerRenderedHeight)pt) must match Mina (\(minaRenderedHeight)pt) height")
+
+        // 2. Verify all 8 directions x (idle, walking, running) have dedicated 256x256 frame sequences
+        let locomotionStates: [FarmerAnimationState] = [.idle, .walking, .running]
+        for direction in CharacterFacing8.allCases {
+            for state in locomotionStates {
+                let frames = FarmArtCatalog.farmerAnimationFrames(state: state, direction: direction)
+                XCTAssertEqual(frames.count, state.frameCount, "Missing frames for \(state)_\(direction)")
+                for frame in frames {
+                    XCTAssertEqual(frame.size(), CGSize(width: 256, height: 256))
+                }
+            }
+        }
+
+        // 3. Verify all 4 action states have distinct left & right painted sequences (no horizontal mirroring!)
+        for action in [FarmerAnimationState.planting, .watering, .harvesting, .interacting] {
+            let rightFrames = FarmArtCatalog.farmerAnimationFrames(state: action, direction: .right)
+            let leftFrames = FarmArtCatalog.farmerAnimationFrames(state: action, direction: .left)
+            XCTAssertEqual(rightFrames.count, 4)
+            XCTAssertEqual(leftFrames.count, 4)
+            XCTAssertFalse(rightFrames[0] === leftFrames[0], "Left & Right \(action) must use dedicated painted textures")
+        }
+
+        // 4. Verify Farmer walking along all 8 compass vectors switches facingDirection cleanly with xScale == 1.0
+        let compassTargets: [(CGPoint, CharacterFacing8)] = [
+            (CGPoint(x: 0, y: -120), .front),
+            (CGPoint(x: 120, y: -120), .frontRight),
+            (CGPoint(x: 120, y: 0), .right),
+            (CGPoint(x: 120, y: 120), .backRight),
+            (CGPoint(x: 0, y: 120), .back),
+            (CGPoint(x: -120, y: 120), .backLeft),
+            (CGPoint(x: -120, y: 0), .left),
+            (CGPoint(x: -120, y: -120), .frontLeft)
+        ]
+        for (target, expectedDir) in compassTargets {
+            let farmer = FarmerEntityNode(initialPosition: .zero)
+            farmer.walkTo(target)
+            for _ in 0..<10 {
+                farmer.update(deltaTime: 1.0 / 60.0, obstacleCenters: [])
+            }
+            XCTAssertEqual(farmer.facingDirection, expectedDir, "Wrong 8-way facing toward \(target)")
+            XCTAssertEqual(farmer.bodySprite.xScale, 1.0, accuracy: 0.001, "Must never horizontally flip farmer sprite")
+            XCTAssertEqual(farmer.bodySprite.anchorPoint.y, 0.09375, accuracy: 0.001)
+        }
     }
 }

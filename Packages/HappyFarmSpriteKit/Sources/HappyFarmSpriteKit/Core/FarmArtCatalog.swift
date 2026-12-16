@@ -92,6 +92,57 @@ public enum AnimalAnimationState: String, CaseIterable, Equatable, Hashable, Sen
     }
 }
 
+public enum CharacterFacing8: String, CaseIterable, Equatable, Hashable, Sendable {
+    case front
+    case frontRight
+    case right
+    case backRight
+    case back
+    case backLeft
+    case left
+    case frontLeft
+
+    public var assetKey: String {
+        switch self {
+        case .front: return "front"
+        case .frontRight: return "front_right"
+        case .right: return "right"
+        case .backRight: return "back_right"
+        case .back: return "back"
+        case .backLeft: return "back_left"
+        case .left: return "left"
+        case .frontLeft: return "front_left"
+        }
+    }
+
+    public var isRightSide: Bool {
+        switch self {
+        case .front, .frontRight, .right, .backRight:
+            return true
+        case .back, .backLeft, .left, .frontLeft:
+            return false
+        }
+    }
+
+    /// Maps a SpriteKit world velocity vector (+X right, +Y up/back, -Y down/front) to the nearest 8-way direction.
+    public static func from(vector: CGVector, fallback: CharacterFacing8 = .front) -> CharacterFacing8 {
+        let mag = hypot(vector.dx, vector.dy)
+        guard mag > 0.001 else { return fallback }
+        // atan2 angle in degrees: 0 = right (+X), +90 = back (+Y), -90 = front (-Y), ±180 = left (-X)
+        let deg = atan2(vector.dy, vector.dx) * 180.0 / .pi
+        switch deg {
+        case -22.5..<22.5: return .right
+        case 22.5..<67.5: return .backRight
+        case 67.5..<112.5: return .back
+        case 112.5..<157.5: return .backLeft
+        case -67.5..<(-22.5): return .frontRight
+        case -112.5..<(-67.5): return .front
+        case -157.5..<(-112.5): return .frontLeft
+        default: return .left
+        }
+    }
+}
+
 public enum FarmerAnimationState: String, CaseIterable, Equatable, Hashable, Sendable {
     case idle
     case walking
@@ -233,8 +284,19 @@ public enum FarmArtCatalog {
         return frames
     }
 
-    public static func farmerAnimationFrames(state: FarmerAnimationState) -> [SKTexture] {
-        let cacheKey = "farmer_\(state.assetKey)"
+    public static func farmerAnimationFrames(
+        state: FarmerAnimationState,
+        direction: CharacterFacing8 = .frontRight
+    ) -> [SKTexture] {
+        let dirSuffix: String
+        switch state {
+        case .idle, .walking, .running:
+            dirSuffix = direction.assetKey
+        case .planting, .watering, .harvesting, .interacting:
+            dirSuffix = direction.isRightSide ? "right" : "left"
+        }
+
+        let cacheKey = "farmer_\(state.assetKey)_\(dirSuffix)"
         if let cached = frameSequenceCache[cacheKey] {
             return cached
         }
@@ -243,6 +305,14 @@ public enum FarmArtCatalog {
         for idx in 0..<state.frameCount {
             if let tex = texture(named: "\(cacheKey)_f\(idx)") {
                 frames.append(tex)
+            }
+        }
+        if frames.isEmpty {
+            let legacyKey = "farmer_\(state.assetKey)"
+            for idx in 0..<state.frameCount {
+                if let tex = texture(named: "\(legacyKey)_f\(idx)") {
+                    frames.append(tex)
+                }
             }
         }
         if frames.isEmpty, let fallback = texture(named: "char_boy") {

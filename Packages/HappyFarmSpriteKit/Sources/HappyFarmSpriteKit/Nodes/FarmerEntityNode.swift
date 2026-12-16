@@ -26,44 +26,58 @@ public struct FarmerActionTask {
     }
 }
 
-/// Playable / reactive animated Farmer character with 7 multi-frame animation states,
-/// smooth acceleration/deceleration, obstacle-aware steering, and synchronized action choreography.
+/// Playable / reactive animated Farmer character sized to exact 1:1 parity with Mina (87.65pt vs 87.35pt),
+/// driven by true 8-directional hand-painted Idle/Walk/Run sprite sequences (zero broken horizontal mirroring),
+/// velocity-matched stride speed, obstacle-aware steering, and synchronized action choreography.
 @MainActor
 public final class FarmerEntityNode: SKNode {
+    /// Reference canvas display size: 110pt * (204px / 256px) = 87.65pt visual height, matching Mina's 87.35pt!
+    public static let displayCanvasSize: CGFloat = 110.0
+    public static let visualBodyHeightRatio: CGFloat = 204.0 / 256.0
+    public static var renderedVisualHeight: CGFloat { displayCanvasSize * visualBodyHeightRatio }
+
     public private(set) var animationState: FarmerAnimationState = .idle
+    public private(set) var facingDirection: CharacterFacing8 = .front
     public private(set) var velocity: CGVector = .zero
-    public private(set) var facingRight: Bool = true
     public private(set) var isPerformingAction: Bool = false
+
+    public var facingRight: Bool {
+        facingDirection.isRightSide
+    }
 
     public let bodySprite: SKSpriteNode
     private let shadowSprite: SKSpriteNode
 
-    private let walkSpeed: CGFloat = 132
-    private let runSpeed: CGFloat = 215
+    private let walkSpeed: CGFloat = 134
+    private let runSpeed: CGFloat = 216
     private var activeTask: FarmerActionTask?
     private var queuedTasks: [FarmerActionTask] = []
     private var actionTimeRemaining: TimeInterval = 0
-    private var currentXScaleSign: CGFloat = 1.0
+    private var directionHoldTimer: TimeInterval = 0
 
     public var currentTexture: SKTexture? {
         bodySprite.texture
     }
 
     public init(initialPosition: CGPoint) {
-        self.shadowSprite = CozyArtworkFactory.makeContactShadow(width: 46, height: 19, alpha: 0.44)
+        self.shadowSprite = CozyArtworkFactory.makeContactShadow(width: 58, height: 22, alpha: 0.44)
         self.shadowSprite.position = CGPoint(x: 0, y: -2)
 
-        // Uniform 192x192 boots-pinned canvas (boots at y=169/192 -> anchorPoint y=0.12)
-        self.bodySprite = SKSpriteNode(texture: nil, size: CGSize(width: 78, height: 78))
-        self.bodySprite.anchorPoint = CGPoint(x: 0.5, y: 0.12)
+        // Uniform 256x256 boots-pinned canvas (boots at y=232/256 -> anchorPoint y = 24/256 = 0.09375 exact)
+        self.bodySprite = SKSpriteNode(
+            texture: nil,
+            size: CGSize(width: Self.displayCanvasSize, height: Self.displayCanvasSize)
+        )
+        self.bodySprite.anchorPoint = CGPoint(x: 0.5, y: 0.09375)
         self.bodySprite.position = .zero
+        self.bodySprite.xScale = 1.0
 
         super.init()
 
         self.position = initialPosition
         addChild(shadowSprite)
         addChild(bodySprite)
-        setAnimationState(.idle, force: true)
+        setAnimationState(.idle, direction: .front, force: true)
     }
 
     @available(*, unavailable)
@@ -79,10 +93,9 @@ public final class FarmerEntityNode: SKNode {
         replaceQueue: Bool = false,
         onActionBegin: (@MainActor () -> Void)? = nil
     ) {
-        // Stand slightly to the left or right edge of the target so the farmer never stands on top of the crop
         let standLeft = position.x <= targetPosition.x
         let approach = CGPoint(
-            x: targetPosition.x + (standLeft ? -30 : 30),
+            x: targetPosition.x + (standLeft ? -34 : 34),
             y: targetPosition.y - 6
         )
         let task = FarmerActionTask(
@@ -103,7 +116,6 @@ public final class FarmerEntityNode: SKNode {
                 activeTask = task
                 isPerformingAction = false
             } else {
-                // Keep sweep queue crisp (max 6 pending stops)
                 if queuedTasks.count >= 6 {
                     queuedTasks.removeFirst()
                 }
@@ -127,12 +139,22 @@ public final class FarmerEntityNode: SKNode {
         actionTimeRemaining = 0
     }
 
-    public func setAnimationState(_ next: FarmerAnimationState, force: Bool = false) {
-        guard force || next != animationState else { return }
-        animationState = next
+    public func setAnimationState(
+        _ next: FarmerAnimationState,
+        direction: CharacterFacing8? = nil,
+        force: Bool = false
+    ) {
+        let targetDir = direction ?? facingDirection
+        guard force || next != animationState || targetDir != facingDirection else { return }
 
+        animationState = next
+        facingDirection = targetDir
+
+        // Strictly never mirror sprite horizontally — every direction & action has its own dedicated painted frames!
+        bodySprite.xScale = 1.0
         bodySprite.removeAction(forKey: "farmerAnim")
-        let frames = FarmArtCatalog.farmerAnimationFrames(state: next)
+
+        let frames = FarmArtCatalog.farmerAnimationFrames(state: next, direction: targetDir)
         guard !frames.isEmpty else { return }
 
         bodySprite.texture = frames[0]
@@ -147,22 +169,24 @@ public final class FarmerEntityNode: SKNode {
         }
     }
 
-    /// Frame-driven movement, obstacle avoidance, natural turning, and action choreography.
+    /// Frame-driven movement, obstacle avoidance, true 8-directional turning, and action choreography.
     public func update(deltaTime dt: TimeInterval, obstacleCenters: [(center: CGPoint, radius: CGFloat)]) {
         let clampedDT = CGFloat(min(max(dt, 0.0), 0.05))
         guard clampedDT > 0 else { return }
 
+        directionHoldTimer = max(0, directionHoldTimer - TimeInterval(clampedDT))
+
         // 1. Currently playing a synchronized farming action (planting / watering / harvesting / interacting)
         if isPerformingAction {
             velocity = .zero
+            bodySprite.speed = 1.0
             actionTimeRemaining -= TimeInterval(clampedDT)
-            updateSmoothFacing(dt: clampedDT)
 
             if actionTimeRemaining <= 0 {
                 isPerformingAction = false
                 activeTask = queuedTasks.isEmpty ? nil : queuedTasks.removeFirst()
                 if activeTask == nil {
-                    setAnimationState(.idle)
+                    setAnimationState(.idle, direction: facingDirection)
                 }
             }
             return
@@ -174,17 +198,16 @@ public final class FarmerEntityNode: SKNode {
         }
 
         guard let task = activeTask else {
-            // Smoothly decelerate to idle
-            let decel = min(1.0, 9.0 * clampedDT)
+            let decel = min(1.0, 10.0 * clampedDT)
             velocity.dx *= (1.0 - decel)
             velocity.dy *= (1.0 - decel)
             if hypot(velocity.dx, velocity.dy) < 1.0 {
                 velocity = .zero
             }
+            bodySprite.speed = 1.0
             if animationState != .idle {
-                setAnimationState(.idle)
+                setAnimationState(.idle, direction: facingDirection)
             }
-            updateSmoothFacing(dt: clampedDT)
             return
         }
 
@@ -196,22 +219,24 @@ public final class FarmerEntityNode: SKNode {
         if dist < 10.0 {
             position = task.approachPoint
             velocity = .zero
-            facingRight = task.focusPoint.x >= position.x
+            bodySprite.speed = 1.0
+
+            let lookVec = CGVector(dx: task.focusPoint.x - position.x, dy: task.focusPoint.y - position.y)
+            let targetDir = CharacterFacing8.from(vector: lookVec, fallback: facingDirection)
 
             if task.actionState == .idle || task.duration <= 0 {
                 activeTask = queuedTasks.isEmpty ? nil : queuedTasks.removeFirst()
-                setAnimationState(.idle)
+                setAnimationState(.idle, direction: targetDir)
             } else {
                 isPerformingAction = true
                 actionTimeRemaining = task.duration
-                setAnimationState(task.actionState, force: true)
+                setAnimationState(task.actionState, direction: targetDir, force: true)
                 task.onActionBegin?()
             }
-            updateSmoothFacing(dt: clampedDT)
             return
         }
 
-        let shouldRun = dist > 145 || !queuedTasks.isEmpty
+        let shouldRun = dist > 150 || !queuedTasks.isEmpty
         let desiredSpeed = shouldRun ? runSpeed : walkSpeed
         let arrivalScale = min(1.0, dist / 26.0)
         var desiredVx = (dx / dist) * desiredSpeed * max(0.35, arrivalScale)
@@ -222,7 +247,7 @@ public final class FarmerEntityNode: SKNode {
             let ox = position.x - obstacle.center.x
             let oy = position.y - obstacle.center.y
             let odist = hypot(ox, oy)
-            let safeDist = obstacle.radius + 22.0
+            let safeDist = obstacle.radius + 24.0
             if odist > 0.01 && odist < safeDist && hypot(task.approachPoint.x - obstacle.center.x, task.approachPoint.y - obstacle.center.y) > obstacle.radius * 0.6 {
                 let push = (safeDist - odist) / safeDist
                 desiredVx += (ox / odist) * push * desiredSpeed * 0.85
@@ -231,7 +256,7 @@ public final class FarmerEntityNode: SKNode {
         }
 
         // Smooth acceleration blending
-        let accelBlend = min(1.0, 9.0 * clampedDT)
+        let accelBlend = min(1.0, 9.5 * clampedDT)
         velocity.dx += (desiredVx - velocity.dx) * accelBlend
         velocity.dy += (desiredVy - velocity.dy) * accelBlend
 
@@ -240,16 +265,22 @@ public final class FarmerEntityNode: SKNode {
             y: position.y + velocity.dy * clampedDT
         )
 
-        if abs(velocity.dx) > 4.0 {
-            facingRight = velocity.dx > 0
+        let speed = hypot(velocity.dx, velocity.dy)
+        let targetState: FarmerAnimationState = shouldRun ? .running : .walking
+        let nextDir: CharacterFacing8
+        if speed > 6.0 && directionHoldTimer <= 0 {
+            let computed = CharacterFacing8.from(vector: velocity, fallback: facingDirection)
+            if computed != facingDirection {
+                directionHoldTimer = 0.06
+            }
+            nextDir = computed
+        } else {
+            nextDir = facingDirection
         }
-        setAnimationState(shouldRun ? .running : .walking)
-        updateSmoothFacing(dt: clampedDT)
-    }
 
-    private func updateSmoothFacing(dt: CGFloat) {
-        let targetSign: CGFloat = facingRight ? 1.0 : -1.0
-        currentXScaleSign += (targetSign - currentXScaleSign) * min(1.0, 14.0 * dt)
-        bodySprite.xScale = abs(currentXScaleSign) < 0.25 ? (targetSign > 0 ? 0.25 : -0.25) : currentXScaleSign
+        // Match leg cadence smoothly to real travel speed to prevent foot sliding
+        let refSpeed = shouldRun ? runSpeed : walkSpeed
+        bodySprite.speed = max(0.75, min(1.25, speed / max(1.0, refSpeed)))
+        setAnimationState(targetState, direction: nextDir)
     }
 }
