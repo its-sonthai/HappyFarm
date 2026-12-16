@@ -401,6 +401,9 @@ public struct MainFarmView: View {
                         onUpgradePen: {
                             onDispatch(.upgradeAnimalPen(penId: pen.id))
                         },
+                        onPetPen: {
+                            scene.petAnimalsInPen(penId: pen.id)
+                        },
                         onDismiss: onDismissSelection
                     )
                     .frame(maxWidth: 480)
@@ -460,6 +463,12 @@ public struct MainFarmView: View {
         }
         .onChange(of: settingsOpenSignal) { _, newValue in
             if newValue > 0 { showSettings = true }
+        }
+        .onChange(of: preferences.environmentEffectsEnabled) { _, enabled in
+            scene.environmentEffectsEnabled = enabled
+        }
+        .onAppear {
+            scene.environmentEffectsEnabled = preferences.environmentEffectsEnabled
         }
         .sheet(isPresented: $showSeedShop) {
             SeedShopSheet(

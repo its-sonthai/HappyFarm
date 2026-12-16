@@ -63,6 +63,12 @@ public final class FarmScene: SKScene {
     private var currentCatalog: GameCatalog?
 
     public var isCameraFollowingPlayer: Bool = false
+    public var environmentEffectsEnabled: Bool = true {
+        didSet {
+            foregroundLayer.isHidden = !environmentEffectsEnabled
+            atmosphere.cameraOverlayNode.isHidden = !environmentEffectsEnabled
+        }
+    }
     public var currentCameraPosition: CGPoint { cameraNode.position }
     public var currentCameraScale: CGFloat { cameraNode.xScale }
     private let minCameraScale: CGFloat = 0.52
@@ -165,13 +171,15 @@ public final class FarmScene: SKScene {
         }
 
         // 4. Advance day-evening lighting, building lantern glow, weather particles & ambient wildlife
-        atmosphere.update(deltaTime: dt)
-        wildlife.update(
-            deltaTime: dt,
-            timeOfDay: atmosphere.timeOfDay,
-            weather: atmosphere.weather,
-            fireflyVisibility: atmosphere.fireflyVisibility
-        )
+        if environmentEffectsEnabled {
+            atmosphere.update(deltaTime: dt)
+            wildlife.update(
+                deltaTime: dt,
+                timeOfDay: atmosphere.timeOfDay,
+                weather: atmosphere.weather,
+                fireflyVisibility: atmosphere.fireflyVisibility
+            )
+        }
 
         // 5. Smooth Camera Follow Player (auto-pauses on manual pan; stays within unlocked zone bounds)
         if isCameraFollowingPlayer {
@@ -224,6 +232,15 @@ public final class FarmScene: SKScene {
     public func callCompanionToFarmer() {
         companionPetNode?.forceRepathNow()
         companionPetNode?.triggerPlayfulReaction(duration: 0.45)
+    }
+
+    public func petAnimalsInPen(penId: UUID) {
+        guard let penNode = penNodes[penId] else { return }
+        penNode.triggerAllAnimalsInteraction()
+        farmerNode.performAction(.interacting, targetPosition: penNode.position, duration: 0.5) { [weak self] in
+            guard let self else { return }
+            FarmEffects.spawnHeartsBurst(in: self.fxLayer, at: penNode.position)
+        }
     }
 
     public func showBuildPreview(

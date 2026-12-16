@@ -9,6 +9,7 @@ public final class FarmPreferences {
         static let sfxVolume = "happyfarm.pref.sfxVolume"
         static let hapticsEnabled = "happyfarm.pref.hapticsEnabled"
         static let notificationsEnabled = "happyfarm.pref.notificationsEnabled"
+        static let environmentEffectsEnabled = "happyfarm.pref.environmentEffectsEnabled"
     }
 
     private let defaults: UserDefaults
@@ -50,6 +51,12 @@ public final class FarmPreferences {
         }
     }
 
+    public var environmentEffectsEnabled: Bool {
+        didSet {
+            defaults.set(environmentEffectsEnabled, forKey: Keys.environmentEffectsEnabled)
+        }
+    }
+
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
 
@@ -57,11 +64,13 @@ public final class FarmPreferences {
         let storedSFX = defaults.object(forKey: Keys.sfxVolume) as? Double ?? 0.80
         let storedHaptics = defaults.object(forKey: Keys.hapticsEnabled) as? Bool ?? true
         let storedNotifs = defaults.object(forKey: Keys.notificationsEnabled) as? Bool ?? true
+        let storedEnvFX = defaults.object(forKey: Keys.environmentEffectsEnabled) as? Bool ?? true
 
         self.bgmVolume = min(1.0, max(0.0, storedBGM))
         self.sfxVolume = min(1.0, max(0.0, storedSFX))
         self.hapticsEnabled = storedHaptics
         self.notificationsEnabled = storedNotifs
+        self.environmentEffectsEnabled = storedEnvFX
 
         applyToSubsystems()
     }

@@ -11,6 +11,7 @@ public struct PenInspectorCard: View {
     public let onCollectAll: () -> Void
     public let onBuyAnimal: () -> Void
     public let onUpgradePen: () -> Void
+    public let onPetPen: () -> Void
     public let onDismiss: () -> Void
 
     public init(
@@ -22,6 +23,7 @@ public struct PenInspectorCard: View {
         onCollectAll: @escaping () -> Void,
         onBuyAnimal: @escaping () -> Void,
         onUpgradePen: @escaping () -> Void,
+        onPetPen: @escaping () -> Void = {},
         onDismiss: @escaping () -> Void
     ) {
         self.pen = pen
@@ -32,6 +34,7 @@ public struct PenInspectorCard: View {
         self.onCollectAll = onCollectAll
         self.onBuyAnimal = onBuyAnimal
         self.onUpgradePen = onUpgradePen
+        self.onPetPen = onPetPen
         self.onDismiss = onDismiss
     }
 
@@ -81,7 +84,52 @@ public struct PenInspectorCard: View {
                     .buttonStyle(CozyPressButtonStyle())
                 }
 
+                // Individual animal status chips so player can inspect every animal's mood & state
+                if !pen.animals.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(Array(pen.animals.enumerated()), id: \.element.id) { idx, inst in
+                                let badgeText: String = {
+                                    switch inst.status {
+                                    case .hungry:
+                                        return language == .vi ? "#\(idx + 1) Đói" : "#\(idx + 1) Hungry"
+                                    case .producing:
+                                        return language == .vi ? "#\(idx + 1) No" : "#\(idx + 1) Happy"
+                                    case .readyToCollect:
+                                        return language == .vi ? "#\(idx + 1) Sẵn sàng" : "#\(idx + 1) Ready!"
+                                    }
+                                }()
+                                let pillHex: String = {
+                                    switch inst.status {
+                                    case .hungry: return "#F2DFB4"
+                                    case .producing: return "#DDF4D4"
+                                    case .readyToCollect: return "#FFE799"
+                                    }
+                                }()
+                                Text(badgeText)
+                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                    .foregroundStyle(CozyTheme.espressoOutline)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Color(hex: pillHex))
+                                    .clipShape(Capsule())
+                            }
+                        }
+                    }
+                }
+
                 HStack(spacing: 8) {
+                    if !pen.animals.isEmpty {
+                        CozyGlossyActionButton(
+                            title: language == .vi ? "Vuốt ve" : "Pet",
+                            palette: .skyBlue
+                        ) {
+                            CozyHaptics.lightTap()
+                            CozyAudioService.shared.play(.animalHappy)
+                            onPetPen()
+                        }
+                    }
+
                     if readyCount > 0 {
                         CozyGlossyActionButton(
                             title: language == .vi ? "Thu ×\(readyCount)" : "Collect ×\(readyCount)",

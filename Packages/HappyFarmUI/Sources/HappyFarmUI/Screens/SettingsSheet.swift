@@ -189,6 +189,13 @@ public struct SettingsSheet: View {
             }
 
             Toggle(
+                language == .vi ? "Hiệu ứng môi trường (Thời tiết, Bướm, Mây)" : "Environment Effects (Weather, Wildlife, Clouds)",
+                isOn: $preferences.environmentEffectsEnabled
+            )
+            .font(.system(size: 13, weight: .bold, design: .rounded))
+            .tint(Color(hex: "#73B834"))
+
+            Toggle(
                 language == .vi ? "Tự động theo giờ thực tế" : "Auto-sync real clock",
                 isOn: Binding(
                     get: { autoAtmosphere },
