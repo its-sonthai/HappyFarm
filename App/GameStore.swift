@@ -45,11 +45,26 @@ public final class GameStore {
     public let scene: FarmScene
 
     private let repository: FarmRepository
-    private let clock: GameClock
+    private let baseClock: GameClock
+    private let controllableClock: ControllableGameClock
     private let notificationScheduler: FarmNotificationScheduling
     private let rewardedAdService: RewardedAdService
     private var toastDismissTask: Task<Void, Never>?
     private var autoSaveTask: Task<Void, Never>?
+
+    #if DEBUG
+    public private(set) var isTesterSandboxActive: Bool = false
+    public private(set) var testerDebugOptions = SceneDebugOverlayOptions()
+    private var stashedProductionState: FarmState?
+    #endif
+
+    private var clock: GameClock {
+        #if DEBUG
+        return isTesterSandboxActive ? controllableClock : baseClock
+        #else
+        return baseClock
+        #endif
+    }
 
     public init(
         catalog: GameCatalog,
@@ -62,7 +77,8 @@ public final class GameStore {
     ) {
         self.catalog = catalog
         self.repository = repository
-        self.clock = clock
+        self.baseClock = clock
+        self.controllableClock = ControllableGameClock(baseClock: clock)
         self.preferences = preferences ?? FarmPreferences()
         self.notificationScheduler = notificationScheduler ?? SystemFarmNotificationScheduler()
         self.storeManager = storeManager ?? StoreKitManager()
@@ -414,6 +430,13 @@ public final class GameStore {
     public func persistNow() {
         autoSaveTask?.cancel()
         autoSaveTask = nil
+        #if DEBUG
+        if isTesterSandboxActive {
+            // Strictly isolate Tester Mode — NEVER overwrite production SwiftData saves!
+            hasUnsavedChanges = false
+            return
+        }
+        #endif
         let now = clock.now()
         state.timestamps.lastSavedAt = now
         try? repository.save(state, at: now)
@@ -804,4 +827,80 @@ public final class GameStore {
             self?.toastMessage = nil
         }
     }
+
+    // MARK: - #if DEBUG Isolated Tester Mode Sandbox
+
+    #if DEBUG
+    public var testerTimeScale: Double { controllableClock.speedMultiplier }
+    public var isTesterTimePaused: Bool { controllableClock.isPaused }
+
+    public func setTesterSandbox(enabled: Bool) {
+        guard enabled != isTesterSandboxActive else { return }
+        if enabled {
+            persistNow()
+            stashedProductionState = state
+            isTesterSandboxActive = true
+            controllableClock.resetToRealtime()
+            showToast("Tester Sandbox ON (real save protected)", isError: false)
+        } else {
+            isTesterSandboxActive = false
+            controllableClock.resetToRealtime()
+            if let restored = stashedProductionState {
+                state = restored
+                stashedProductionState = nil
+            }
+            let now = clock.now()
+            currentTime = now
+            scene.sync(state: state, catalog: catalog, now: now)
+            showToast("Tester Sandbox OFF (real save restored)", isError: false)
+        }
+    }
+
+    public func runTesterAction(_ mutation: (inout FarmState, GameCatalog, Date) -> Void) {
+        if !isTesterSandboxActive {
+            setTesterSandbox(enabled: true)
+        }
+        let now = clock.now()
+        mutation(&state, catalog, now)
+        currentTime = now
+        scene.sync(state: state, catalog: catalog, now: now)
+    }
+
+    public func setTesterTimeScale(_ multiplier: Double) {
+        if !isTesterSandboxActive { setTesterSandbox(enabled: true) }
+        controllableClock.setSpeedMultiplier(multiplier)
+    }
+
+    public func toggleTesterTimePause() {
+        if !isTesterSandboxActive { setTesterSandbox(enabled: true) }
+        controllableClock.setPaused(!controllableClock.isPaused)
+    }
+
+    public func updateTesterDebugOptions(_ options: SceneDebugOverlayOptions) {
+        testerDebugOptions = options
+        scene.setDebugOverlayOptions(options)
+    }
+
+    public func resetTesterSandboxData() {
+        if !isTesterSandboxActive { setTesterSandbox(enabled: true) }
+        let now = clock.now()
+        state = InitialFarmStateFactory.makeInitialState(
+            catalog: catalog,
+            now: now,
+            language: state.player.language
+        )
+        scene.sync(state: state, catalog: catalog, now: now)
+        scene.centerCameraOnFarm(catalog: catalog)
+    }
+
+    public func triggerTesterCompanionAITest() {
+        let dest = scene.projection.gridToWorld(GridCoord(x: 19, y: 18))
+        scene.farmerNode.walkTo(dest)
+        scene.callCompanionToFarmer()
+    }
+
+    public func testerDebugReport() -> String {
+        TesterEngine.exportDebugSummary(state: state, catalog: catalog, now: currentTime)
+    }
+    #endif
 }

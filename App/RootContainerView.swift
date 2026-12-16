@@ -1,9 +1,13 @@
+import HappyFarmCore
 import HappyFarmUI
 import SwiftUI
 
 struct RootContainerView: View {
     @Environment(\.scenePhase) private var scenePhase
     let store: GameStore
+    #if DEBUG
+    @State private var showTesterMode = false
+    #endif
 
     var body: some View {
         MainFarmView(
@@ -78,8 +82,94 @@ struct RootContainerView: View {
             },
             onExitBuildMode: {
                 store.exitBuildMode()
-            }
+            },
+            onOpenTesterMode: testerOpenHandler
         )
+        #if DEBUG
+        .sheet(isPresented: $showTesterMode) {
+            TesterModeSheet(
+                state: store.state,
+                catalog: store.catalog,
+                isSandboxActive: store.isTesterSandboxActive,
+                timeScale: store.testerTimeScale,
+                isTimePaused: store.isTesterTimePaused,
+                debugOptions: store.testerDebugOptions,
+                debugReport: store.testerDebugReport(),
+                onToggleSandbox: { store.setTesterSandbox(enabled: $0) },
+                onAddLevels: { delta in
+                    store.runTesterAction { s, c, _ in TesterEngine.addLevels(delta, to: &s, catalog: c) }
+                },
+                onSetLevel: { lv in
+                    store.runTesterAction { s, c, _ in TesterEngine.setLevel(lv, to: &s, catalog: c) }
+                },
+                onUnlockAllContent: {
+                    store.runTesterAction { s, c, _ in TesterEngine.unlockAllContent(state: &s, catalog: c) }
+                },
+                onAddCoins: { amt in
+                    store.runTesterAction { s, _, _ in TesterEngine.addCoins(amt, to: &s) }
+                },
+                onAddGems: { amt in
+                    store.runTesterAction { s, _, _ in TesterEngine.addGems(amt, to: &s) }
+                },
+                onAddAllSeeds: {
+                    store.runTesterAction { s, c, _ in TesterEngine.addAllSeeds(to: &s, catalog: c) }
+                },
+                onAddAllMaterials: {
+                    store.runTesterAction { s, c, _ in TesterEngine.addAllMaterials(to: &s, catalog: c) }
+                },
+                onAddAllProducts: {
+                    store.runTesterAction { s, c, _ in TesterEngine.addAllProducts(to: &s, catalog: c) }
+                },
+                onFillInventory: {
+                    store.runTesterAction { s, c, _ in TesterEngine.fillInventory(state: &s, catalog: c) }
+                },
+                onSetTimeScale: { store.setTesterTimeScale($0) },
+                onTogglePauseTime: { store.toggleTesterTimePause() },
+                onInstantCrops: {
+                    store.runTesterAction { s, _, _ in TesterEngine.instantCropGrowth(state: &s) }
+                },
+                onInstantProduction: {
+                    store.runTesterAction { s, c, _ in TesterEngine.instantProduction(state: &s, catalog: c) }
+                },
+                onCompleteAllTimers: {
+                    store.runTesterAction { s, c, _ in TesterEngine.completeAllTimers(state: &s, catalog: c) }
+                },
+                onUnlockAllLand: {
+                    store.runTesterAction { s, c, _ in TesterEngine.unlockAllLand(state: &s, catalog: c) }
+                },
+                onResetLand: {
+                    store.runTesterAction { s, c, now in TesterEngine.resetLand(state: &s, catalog: c, now: now) }
+                },
+                onFillTerrain: {
+                    store.runTesterAction { s, c, _ in TesterEngine.fillTerrainWithTilledPlots(state: &s, catalog: c) }
+                },
+                onClearObstacles: {
+                    store.runTesterAction { s, _, _ in TesterEngine.clearAllObstacles(state: &s) }
+                },
+                onEnableBuildMode: { store.enterBuildMode() },
+                onUpdateDebugOptions: { store.updateTesterDebugOptions($0) },
+                onSpawnAllAnimals: {
+                    store.runTesterAction { s, c, _ in TesterEngine.spawnAllAnimals(state: &s, catalog: c) }
+                },
+                onUnlockAllPets: {
+                    store.runTesterAction { s, c, _ in TesterEngine.unlockAllPets(state: &s, catalog: c) }
+                },
+                onForceCropStage: { stage in
+                    store.runTesterAction { s, c, now in TesterEngine.forceAllCrops(to: stage, now: now, state: &s, catalog: c) }
+                },
+                onCompleteQuest: {
+                    store.runTesterAction { s, c, _ in TesterEngine.completeCurrentQuest(state: &s, catalog: c) }
+                },
+                onResetDailyMissions: {
+                    store.runTesterAction { s, c, now in TesterEngine.resetDailyMissions(state: &s, catalog: c, now: now) }
+                },
+                onTestCompanionAI: { store.triggerTesterCompanionAITest() },
+                onResetTestData: { store.resetTesterSandboxData() },
+                onClose: { showTesterMode = false }
+            )
+            .presentationDetents([.medium, .large])
+        }
+        #endif
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             store.onSceneBecameActive()
@@ -94,5 +184,13 @@ struct RootContainerView: View {
                 store.onSceneEnteredBackground()
             }
         }
+    }
+
+    private var testerOpenHandler: (() -> Void)? {
+        #if DEBUG
+        return { showTesterMode = true }
+        #else
+        return nil
+        #endif
     }
 }

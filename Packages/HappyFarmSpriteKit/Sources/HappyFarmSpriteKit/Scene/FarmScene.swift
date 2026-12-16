@@ -25,6 +25,9 @@ public final class FarmScene: SKScene {
     public let atmosphere: FarmAtmosphereController
     public let wildlife = AmbientWildlifeController()
     public let buildPreviewNode = BuildModePreviewNode()
+    #if DEBUG
+    public let debugOverlayNode = SceneDebugOverlayNode()
+    #endif
 
     // Persistent scene entities (never destroyed unnecessarily on state ticks)
     public private(set) var plotNodes: [UUID: PlotNode] = [:]
@@ -95,6 +98,9 @@ public final class FarmScene: SKScene {
 
         buildPreviewNode.zPosition = 55_000
         addChild(buildPreviewNode)
+        #if DEBUG
+        addChild(debugOverlayNode)
+        #endif
 
         farmerNode.zPosition = projection.ySortedZPosition(worldY: farmerNode.position.y, tieBreaker: 2.0)
         worldEntityLayer.addChild(farmerNode)
@@ -176,7 +182,36 @@ public final class FarmScene: SKScene {
                 y: cameraNode.position.y + (target.y - cameraNode.position.y) * blend
             )
         }
+
+        #if DEBUG
+        if debugOverlayNode.options.isAnyEnabled {
+            debugOverlayNode.updateDynamicOverlays(
+                farmerPosition: farmerNode.position,
+                petNode: companionPetNode,
+                projection: projection
+            )
+        }
+        #endif
     }
+
+    #if DEBUG
+    public func setDebugOverlayOptions(_ options: SceneDebugOverlayOptions) {
+        debugOverlayNode.options = options
+        if let state = currentState, let catalog = currentCatalog {
+            debugOverlayNode.rebuildStaticOverlays(
+                state: state,
+                catalog: catalog,
+                projection: projection,
+                obstacleZones: obstacleZones
+            )
+        }
+        debugOverlayNode.updateDynamicOverlays(
+            farmerPosition: farmerNode.position,
+            petNode: companionPetNode,
+            projection: projection
+        )
+    }
+    #endif
 
     public func toggleCameraFollow() {
         isCameraFollowingPlayer.toggle()
@@ -256,6 +291,16 @@ public final class FarmScene: SKScene {
         rebuildObstacleList(state: state, catalog: catalog)
         blockedNavigationTiles = GridPathfinder.solidBlockedTiles(in: state, catalog: catalog)
         atmosphere.syncClockIfEnabled(now: now)
+        #if DEBUG
+        if debugOverlayNode.options.isAnyEnabled {
+            debugOverlayNode.rebuildStaticOverlays(
+                state: state,
+                catalog: catalog,
+                projection: projection,
+                obstacleZones: obstacleZones
+            )
+        }
+        #endif
 
         if activeTool.isPlacementTool {
             let signature = placementSignature(for: state)
