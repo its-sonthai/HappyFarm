@@ -485,4 +485,45 @@ final class AnimationAndSceneIntegrationTests: XCTestCase {
         scene.sync(state: state, catalog: catalog, now: clock.now())
         XCTAssertNil(scene.companionPetNode)
     }
+
+    // MARK: - Phase 7 & 10: Landscape Camera Framing, Follow Player, Dynamic Bounds & Env FX Toggle
+
+    @MainActor
+    func testPhase10LandscapeCameraFollowDynamicBoundsAndEnvToggle() throws {
+        let (catalog, clock, initialState) = try makeFixture()
+        var state = initialState
+        let scene = FarmScene(size: CGSize(width: 852, height: 393))
+        scene.sync(state: state, catalog: catalog, now: clock.now())
+
+        // 1. Landscape framing uses wide scale tailored for iPhone & iPad Landscape
+        XCTAssertEqual(scene.recommendedScale(for: CGSize(width: 852, height: 393)), 0.86, accuracy: 0.001)
+        XCTAssertEqual(scene.recommendedScale(for: CGSize(width: 1180, height: 820)), 0.78, accuracy: 0.001)
+
+        // 2. Camera Follow tracks Farmer smoothly and auto-pauses when player manually pans!
+        scene.toggleCameraFollow()
+        XCTAssertTrue(scene.isCameraFollowingPlayer)
+        let targetPt = scene.projection.gridToWorld(GridCoord(x: 18, y: 18))
+        scene.setFarmerWorldPosition(targetPt)
+        for _ in 0..<60 { scene.stepSimulation(deltaTime: 1.0 / 60.0) }
+        XCTAssertLessThan(hypot(scene.currentCameraPosition.x - targetPt.x, scene.currentCameraPosition.y - targetPt.y), 20.0)
+
+        scene.panCamera(byViewDelta: CGPoint(x: 30, y: 10))
+        XCTAssertFalse(scene.isCameraFollowingPlayer, "Manual pan must disable camera follow so gestures never fight")
+
+        // 3. Unlocking a new Land Zone expands clamped camera bounds cleanly!
+        state.player.level = 10
+        state.player.coins = 5000
+        let farEastPt = scene.projection.gridToWorld(GridCoord(x: 28, y: 14))
+        let clampedBefore = scene.clampedCameraPosition(farEastPt)
+        _ = try GameEngine.apply(.unlockLandZone(zoneId: "zone_east_meadow"), to: &state, catalog: catalog, now: clock.now()).get()
+        scene.sync(state: state, catalog: catalog, now: clock.now())
+        let clampedAfter = scene.clampedCameraPosition(farEastPt)
+        XCTAssertGreaterThan(clampedAfter.x, clampedBefore.x, "Unlocking East Meadow must expand camera bounds")
+
+        // 4. Environment Effects toggle cleanly hides/restores atmosphere & foreground wildlife
+        scene.environmentEffectsEnabled = false
+        XCTAssertTrue(scene.atmosphere.cameraOverlayNode.isHidden)
+        scene.environmentEffectsEnabled = true
+        XCTAssertFalse(scene.atmosphere.cameraOverlayNode.isHidden)
+    }
 }
