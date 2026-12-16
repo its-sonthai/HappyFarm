@@ -89,7 +89,7 @@ public final class GameStore {
         self.state = initialState
         self.offlineSummary = initialOfflineSummary
 
-        self.scene = FarmScene(size: CGSize(width: 390, height: 844))
+        self.scene = FarmScene(size: CGSize(width: 852, height: 393))
         self.scene.sync(state: self.state, catalog: self.catalog, now: now)
         self.scene.onInteraction = { [weak self] event in
             self?.handleSceneInteraction(event)

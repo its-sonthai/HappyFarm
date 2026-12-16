@@ -32,12 +32,17 @@ final class VisualSnapshotQATests: XCTestCase {
         state.storage.items["crop_corn"] = 8
         state.storage.items["feed_chicken"] = 4
 
+        // Till 4 extra plots with the Hoe tool to showcase rich multi-stage Rice, Wheat, Carrot, Corn & Tomato
+        for coord in [GridCoord(x: 16, y: 15), GridCoord(x: 17, y: 15), GridCoord(x: 18, y: 14), GridCoord(x: 18, y: 15)] {
+            _ = GameEngine.apply(.tillTile(at: coord), to: &state, catalog: catalog, now: clock.now())
+        }
+
         let plotIds = Array(state.world.plots.keys)
         if plotIds.count >= 6 {
-            state.world.plots[plotIds[0]]?.stage = .readyToHarvest(cropId: "wheat")
-            state.world.plots[plotIds[1]]?.stage = .readyToHarvest(cropId: "carrot")
-            state.world.plots[plotIds[2]]?.stage = .growing(cropId: "corn", plantedAt: clock.now().addingTimeInterval(-150), wateredAt: clock.now().addingTimeInterval(-140))
-            state.world.plots[plotIds[3]]?.stage = .growing(cropId: "tomato", plantedAt: clock.now().addingTimeInterval(-600), wateredAt: clock.now().addingTimeInterval(-580))
+            state.world.plots[plotIds[0]]?.stage = .readyToHarvest(cropId: "rice")
+            state.world.plots[plotIds[1]]?.stage = .readyToHarvest(cropId: "wheat")
+            state.world.plots[plotIds[2]]?.stage = .readyToHarvest(cropId: "carrot")
+            state.world.plots[plotIds[3]]?.stage = .growing(cropId: "corn", plantedAt: clock.now().addingTimeInterval(-150), wateredAt: clock.now().addingTimeInterval(-140))
             state.world.plots[plotIds[4]]?.stage = .planted(cropId: "wheat", plantedAt: clock.now())
             state.world.plots[plotIds[5]]?.stage = .emptySoil
         }
@@ -74,10 +79,10 @@ final class VisualSnapshotQATests: XCTestCase {
         XCTAssertLessThan(syncElapsed, 0.5, "10 steady-state FarmScene syncs took \(syncElapsed)s")
 
         let profiles: [(String, CGSize)] = [
-            ("iPhoneSE", CGSize(width: 375, height: 667)),
-            ("iPhone16Pro", CGSize(width: 393, height: 852)),
-            ("iPhone16ProMax", CGSize(width: 430, height: 932)),
-            ("iPadAir", CGSize(width: 820, height: 1180))
+            ("iPhoneSE_Landscape", CGSize(width: 667, height: 375)),
+            ("iPhone16Pro_Landscape", CGSize(width: 852, height: 393)),
+            ("iPhone16ProMax_Landscape", CGSize(width: 932, height: 430)),
+            ("iPadAir_Landscape", CGSize(width: 1180, height: 820))
         ]
 
         for (label, size) in profiles {

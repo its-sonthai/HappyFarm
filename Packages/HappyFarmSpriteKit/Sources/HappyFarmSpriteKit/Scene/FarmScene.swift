@@ -59,8 +59,11 @@ public final class FarmScene: SKScene {
     private var currentState: FarmState?
     private var currentCatalog: GameCatalog?
 
-    private let minCameraScale: CGFloat = 0.55
-    private let maxCameraScale: CGFloat = 1.90
+    public var isCameraFollowingPlayer: Bool = false
+    public var currentCameraPosition: CGPoint { cameraNode.position }
+    public var currentCameraScale: CGFloat { cameraNode.xScale }
+    private let minCameraScale: CGFloat = 0.52
+    private let maxCameraScale: CGFloat = 1.95
 
     private var storageBarnRect: GridRect { WorldLayoutQueries.storageBarnRect }
     private var marketStallRect: GridRect { WorldLayoutQueries.marketStallRect }
@@ -163,6 +166,20 @@ public final class FarmScene: SKScene {
             weather: atmosphere.weather,
             fireflyVisibility: atmosphere.fireflyVisibility
         )
+
+        // 5. Smooth Camera Follow Player (auto-pauses on manual pan; stays within unlocked zone bounds)
+        if isCameraFollowingPlayer {
+            let target = clampedCameraPosition(farmerNode.position)
+            let blend = min(1.0, CGFloat(dt) * 4.5)
+            cameraNode.position = CGPoint(
+                x: cameraNode.position.x + (target.x - cameraNode.position.x) * blend,
+                y: cameraNode.position.y + (target.y - cameraNode.position.y) * blend
+            )
+        }
+    }
+
+    public func toggleCameraFollow() {
+        isCameraFollowingPlayer.toggle()
     }
 
     public func setAtmosphere(timeOfDay: FarmTimeOfDay, weather: FarmWeather, autoSync: Bool = false) {
@@ -503,15 +520,32 @@ public final class FarmScene: SKScene {
         return centerY - CGFloat(max(1, rect.height - 1)) * (projection.tileHeight * 0.25)
     }
 
+    public func recommendedScale(for viewportSize: CGSize) -> CGFloat {
+        let isLandscape = viewportSize.width >= viewportSize.height
+        if isLandscape {
+            // Wide panoramic village view tailored for iPhone Landscape (852x393) & iPad Landscape (1194x834)
+            return viewportSize.height >= 700 ? 0.78 : 0.86
+        }
+        return 0.95
+    }
+
+    public override func didChangeSize(_ oldSize: CGSize) {
+        super.didChangeSize(oldSize)
+        if !hasCenteredCamera, let catalog = currentCatalog {
+            centerCameraOnFarm(catalog: catalog)
+        }
+    }
+
     public func centerCameraOnFarm(catalog: GameCatalog) {
-        let focusCoord = GridCoord(x: 14, y: 14)
-        cameraNode.position = projection.gridToWorld(focusCoord)
-        cameraNode.setScale(0.95)
+        let focusCoord = GridCoord(x: 15, y: 14)
+        cameraNode.position = clampedCameraPosition(projection.gridToWorld(focusCoord))
+        cameraNode.setScale(recommendedScale(for: size))
     }
 
     // MARK: - Camera Controls
 
     public func panCamera(byViewDelta delta: CGPoint) {
+        isCameraFollowingPlayer = false
         let scale = cameraNode.xScale
         let nextX = cameraNode.position.x - delta.x * scale
         let nextY = cameraNode.position.y + delta.y * scale
@@ -525,15 +559,32 @@ public final class FarmScene: SKScene {
         cameraNode.position = clampedCameraPosition(cameraNode.position)
     }
 
-    private func clampedCameraPosition(_ candidate: CGPoint) -> CGPoint {
+    public func clampedCameraPosition(_ candidate: CGPoint) -> CGPoint {
         guard let catalog = currentCatalog else { return candidate }
-        let topCorner = projection.gridToWorld(GridCoord(x: 0, y: 0))
-        let bottomCorner = projection.gridToWorld(GridCoord(x: catalog.world.gridWidth, y: catalog.world.gridHeight))
-        let leftCorner = projection.gridToWorld(GridCoord(x: 0, y: catalog.world.gridHeight))
-        let rightCorner = projection.gridToWorld(GridCoord(x: catalog.world.gridWidth, y: 0))
+        // Dynamically expand camera bounds cleanly as new Land Zones are unlocked!
+        var minGX = catalog.world.startingUnlockedRect.x - 2
+        var minGY = catalog.world.startingUnlockedRect.y - 2
+        var maxGX = catalog.world.startingUnlockedRect.maxXExclusive + 2
+        var maxGY = catalog.world.startingUnlockedRect.maxYExclusive + 2
 
-        let clampedX = min(rightCorner.x * 0.72, max(leftCorner.x * 0.72, candidate.x))
-        let clampedY = min(topCorner.y - 120, max(bottomCorner.y + 120, candidate.y))
+        if let state = currentState {
+            for zoneId in state.world.unlockedZoneIds {
+                if let z = catalog.landZone(id: zoneId) {
+                    minGX = min(minGX, z.rect.x - 1)
+                    minGY = min(minGY, z.rect.y - 1)
+                    maxGX = max(maxGX, z.rect.maxXExclusive + 1)
+                    maxGY = max(maxGY, z.rect.maxYExclusive + 1)
+                }
+            }
+        }
+
+        let topPt = projection.gridToWorld(GridCoord(x: minGX, y: minGY))
+        let botPt = projection.gridToWorld(GridCoord(x: maxGX, y: maxGY))
+        let leftPt = projection.gridToWorld(GridCoord(x: minGX, y: maxGY))
+        let rightPt = projection.gridToWorld(GridCoord(x: maxGX, y: minGY))
+
+        let clampedX = min(rightPt.x, max(leftPt.x, candidate.x))
+        let clampedY = min(topPt.y, max(botPt.y, candidate.y))
         return CGPoint(x: clampedX, y: clampedY)
     }
 
@@ -551,6 +602,11 @@ public final class FarmScene: SKScene {
     public func handleTap(atScenePoint point: CGPoint) {
         let coord = projection.worldToGrid(point)
 
+        if activeTool == .buildMode, let decoId = decorationIdByCoord[coord] {
+            onInteraction?(.tappedDecoration(decoId))
+            return
+        }
+
         if activeTool.isPlacementTool {
             onInteraction?(.tappedTile(coord))
             return
@@ -560,11 +616,6 @@ public final class FarmScene: SKScene {
            let pet = companionPetNode,
            hypot(point.x - pet.position.x, point.y - (pet.position.y + 18)) <= 34.0 {
             onInteraction?(.tappedCompanionPet(pet.petId))
-            return
-        }
-
-        if activeTool == .buildMode, let decoId = decorationIdByCoord[coord] {
-            onInteraction?(.tappedDecoration(decoId))
             return
         }
 

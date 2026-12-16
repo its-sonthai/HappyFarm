@@ -10,6 +10,9 @@ public enum OnboardingGuide {
     }
 }
 
+/// Compact collapsible Mina Quest Pill tailored for Landscape play.
+/// Starts collapsed as a slim unobtrusive pill so the Farmhouse & playfield remain 100% clear;
+/// tapping expands smoothly with action buttons and Skip.
 public struct OnboardingOverlay: View {
     public let step: Int
     public let language: AppLanguage
@@ -17,6 +20,8 @@ public struct OnboardingOverlay: View {
     public let onOpenQuests: () -> Void
     public let onOpenMarket: () -> Void
     public let onAdvanceStep: (Int) -> Void
+
+    @State private var isExpanded: Bool = false
 
     public init(
         step: Int,
@@ -41,15 +46,15 @@ public struct OnboardingOverlay: View {
     private var titleText: String {
         switch clampedStep {
         case 0:
-            return language == .vi ? "Mina: Chào mừng về làng!" : "Mina: Welcome Home!"
+            return language == .vi ? "Mina: Xới đất & gieo Lúa Mì!" : "Mina: Till & Plant Wheat!"
         case 1:
-            return language == .vi ? "Mina: Tưới nước cho cây!" : "Mina: Time to Water!"
+            return language == .vi ? "Mina: Tưới nước cho cây!" : "Mina: Water Your Crop!"
         case 2:
             return language == .vi ? "Mina: Thu hoạch vụ đầu!" : "Mina: Harvest Gold!"
         case 3:
-            return language == .vi ? "Mina: Chợ Làng & Nhiệm Vụ" : "Mina: Market & Quests"
+            return language == .vi ? "Mina: Chợ & Nhiệm Vụ" : "Mina: Market & Quests"
         default:
-            return language == .vi ? "Mina: Bạn đã sẵn sàng rồi!" : "Mina: You're a Real Farmer!"
+            return language == .vi ? "Mina: Sẵn sàng nông trại!" : "Mina: Ready to Farm!"
         }
     }
 
@@ -57,112 +62,134 @@ public struct OnboardingOverlay: View {
         switch clampedStep {
         case 0:
             return language == .vi
-                ? "Chọn hạt Lúa Mì bên dưới rồi chạm hoặc vuốt lên ô đất để gieo hạt nhé."
-                : "Pick Wheat seeds below and tap or drag across the soil plots to plant."
+                ? "Dùng Cuốc xới đất tự nhiên hoặc chọn hạt Lúa Mì để gieo lên ô đất trống nhé."
+                : "Use the Hoe to till natural grass or pick Wheat seeds to plant on soil."
         case 1:
             return language == .vi
-                ? "Chạm vào ô đất vừa gieo hoặc chọn Bình Tưới để cây phát triển 100% tốc độ."
-                : "Tap your planted plot or select the Watering Can so crops grow at full speed."
+                ? "Chạm ô đất vừa gieo hoặc chọn Bình Tưới để cây lớn nhanh."
+                : "Tap your planted plot or select the Watering Can so crops grow fast."
         case 2:
             return language == .vi
-                ? "Đợi 30 giây cho Lúa Mì chín vàng rực rồi chạm thu hoạch vào kho Silo."
-                : "Wait 30 seconds for golden Wheat to ripen, then tap to harvest into your Silo."
+                ? "Đợi 30 giây cho Lúa Mì chín vàng rồi chạm thu hoạch vào Silo."
+                : "Wait 30 seconds for golden Wheat to ripen, then tap to harvest."
         case 3:
             return language == .vi
-                ? "Giao đơn hàng tại Chợ Làng hoặc nhận thưởng ở Bảng Nhiệm Vụ để tăng cấp!"
-                : "Deliver village orders at the Market or claim Quest rewards to level up!"
+                ? "Giao đơn hàng ở Chợ Làng hoặc nhận thưởng ở Bảng Nhiệm Vụ để lên cấp!"
+                : "Deliver orders at the Market or claim Quests to level up!"
         default:
             return language == .vi
-                ? "Lên Cấp 2 sẽ mở Chuồng Gà, Cối Xay và thêm đất mới. Chúc bạn thư giãn vui vẻ!"
-                : "Reach Level 2 to unlock Chicken Coop, Feed Mill & new plots. Enjoy your cozy village!"
+                ? "Lên Cấp 2 mở Chuồng Gà, Cối Xay, Mèo Mochi & thêm đất. Chúc bạn vui vẻ!"
+                : "Level 2 unlocks Chicken Coop, Feed Mill & Mochi the Kitten. Have fun!"
         }
     }
 
     public var body: some View {
-        HStack(alignment: .center, spacing: 10) {
-            ZStack {
-                Circle()
-                    .fill(Color(hex: "#F6E2B3"))
-                    .frame(width: 52, height: 52)
-                    .overlay(Circle().stroke(CozyTheme.honeyAmber, lineWidth: 2))
-                FarmArtImage(name: "char_girl", size: 46)
-            }
+        VStack(alignment: .leading, spacing: 6) {
+            // Always-compact header pill (never blocks Farmhouse!)
+            Button {
+                CozyHaptics.lightTap()
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                    isExpanded.toggle()
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    ZStack {
+                        Circle()
+                            .fill(Color(hex: "#F6E2B3"))
+                            .frame(width: 28, height: 28)
+                            .overlay(Circle().stroke(CozyTheme.honeyAmber, lineWidth: 1.6))
+                        FarmArtImage(name: "char_girl", size: 24)
+                    }
 
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
                     Text(titleText)
-                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        .font(.system(size: 11.5, weight: .heavy, design: .rounded))
                         .foregroundStyle(CozyTheme.espressoOutline)
                         .lineLimit(1)
 
-                    Spacer(minLength: 4)
-
                     Text("\(clampedStep + 1)/\(OnboardingGuide.completedStep)")
-                        .font(.system(size: 10, weight: .black, design: .rounded))
+                        .font(.system(size: 9.5, weight: .black, design: .rounded))
                         .foregroundStyle(Color(hex: "#5A3619"))
-                        .padding(.horizontal, 7)
+                        .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(Color(hex: "#FFE074"))
                         .clipShape(Capsule())
+
+                    Text(isExpanded ? "▲" : "▼")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(CozyTheme.espressoOutline.opacity(0.6))
                 }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+            }
+            .buttonStyle(.plain)
 
-                Text(bodyText)
-                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                    .foregroundStyle(CozyTheme.espressoOutline.opacity(0.84))
-                    .fixedSize(horizontal: false, vertical: true)
+            if isExpanded {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(bodyText)
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundStyle(CozyTheme.espressoOutline.opacity(0.84))
+                        .fixedSize(horizontal: false, vertical: true)
 
-                HStack(spacing: 8) {
-                    primaryStepAction
-
-                    Spacer(minLength: 4)
-
-                    if clampedStep < OnboardingGuide.completedStep - 1 {
-                        Button {
-                            CozyHaptics.lightTap()
-                            onAdvanceStep(OnboardingGuide.completedStep)
-                        } label: {
-                            Text(language == .vi ? "Bỏ qua" : "Skip")
-                                .font(.system(size: 11, weight: .bold, design: .rounded))
-                                .foregroundStyle(CozyTheme.espressoOutline.opacity(0.65))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 5)
+                    HStack(spacing: 6) {
+                        primaryStepAction
+                        Spacer(minLength: 4)
+                        if clampedStep < OnboardingGuide.completedStep - 1 {
+                            Button {
+                                CozyHaptics.lightTap()
+                                onAdvanceStep(OnboardingGuide.completedStep)
+                            } label: {
+                                Text(language == .vi ? "Bỏ qua" : "Skip")
+                                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                    .foregroundStyle(CozyTheme.espressoOutline.opacity(0.65))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                            }
+                            .buttonStyle(CozyPressButtonStyle())
                         }
-                        .buttonStyle(CozyPressButtonStyle())
                     }
                 }
-                .padding(.top, 2)
+                .padding(.horizontal, 10)
+                .padding(.bottom, 8)
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(Color(hex: "#FFF9E8").opacity(0.97))
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Color(hex: "#FFF9E8").opacity(0.94))
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(CozyTheme.honeyAmber, lineWidth: 2.2)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(CozyTheme.honeyAmber, lineWidth: 1.8)
         )
-        .shadow(color: CozyTheme.espressoOutline.opacity(0.22), radius: 7, y: 4)
-        .frame(maxWidth: 460)
+        .shadow(color: CozyTheme.espressoOutline.opacity(0.18), radius: 5, y: 3)
+        .frame(maxWidth: isExpanded ? 340 : 285, alignment: .leading)
     }
 
     @ViewBuilder
     private var primaryStepAction: some View {
         switch clampedStep {
         case 0:
-            CozyGlossyActionButton(title: language == .vi ? "Chọn Lúa Mì" : "Select Wheat", palette: .leafGreen) {
-                onSelectTool(.plant(cropId: "wheat"))
+            HStack(spacing: 6) {
+                CozyGlossyActionButton(title: language == .vi ? "Cuốc" : "Hoe", palette: .skyBlue) {
+                    onSelectTool(.hoe)
+                    isExpanded = false
+                }
+                CozyGlossyActionButton(title: language == .vi ? "Lúa Mì" : "Wheat", palette: .leafGreen) {
+                    onSelectTool(.plant(cropId: "wheat"))
+                    isExpanded = false
+                }
             }
         case 1:
-            CozyGlossyActionButton(title: language == .vi ? "Chọn Bình Tưới" : "Water Tool", palette: .skyBlue) {
+            CozyGlossyActionButton(title: language == .vi ? "Bình Tưới" : "Water", palette: .skyBlue) {
                 onSelectTool(.water)
+                isExpanded = false
             }
         case 2:
-            CozyGlossyActionButton(title: language == .vi ? "Giỏ Thu Hoạch" : "Harvest Tool", palette: .honeyAmber) {
+            CozyGlossyActionButton(title: language == .vi ? "Thu Hoạch" : "Harvest", palette: .honeyAmber) {
                 onSelectTool(.harvest)
+                isExpanded = false
             }
         case 3:
             HStack(spacing: 6) {
-                CozyGlossyActionButton(title: language == .vi ? "Mở Chợ" : "Market", palette: .leafGreen) {
+                CozyGlossyActionButton(title: language == .vi ? "Chợ" : "Market", palette: .leafGreen) {
                     onOpenMarket()
                 }
                 CozyGlossyActionButton(title: language == .vi ? "Nhiệm vụ" : "Quests", palette: .honeyAmber) {
@@ -170,7 +197,7 @@ public struct OnboardingOverlay: View {
                 }
             }
         default:
-            CozyGlossyActionButton(title: language == .vi ? "Bắt đầu hành trình!" : "Let's Farm!", palette: .honeyAmber) {
+            CozyGlossyActionButton(title: language == .vi ? "Bắt đầu!" : "Let's Farm!", palette: .honeyAmber) {
                 CozyHaptics.success()
                 onAdvanceStep(OnboardingGuide.completedStep)
             }

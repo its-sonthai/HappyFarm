@@ -55,6 +55,29 @@ struct RootContainerView: View {
             },
             onWatchRewardedAd: { kind in
                 store.watchRewardedAd(for: kind)
+            },
+            buildModeCatalogDecorationId: store.buildModeCatalogDecorationId,
+            buildModeSelectedPlacedId: store.buildModeSelectedPlacedId,
+            buildModePreviewOrigin: store.buildModePreviewOrigin,
+            buildModePreviewRotation: store.buildModePreviewRotation,
+            buildModePreviewValid: store.buildModePreviewValid,
+            onEnterBuildMode: {
+                store.enterBuildMode()
+            },
+            onSelectBuildDecoration: { decoId in
+                store.selectBuildCatalogDecoration(decoId)
+            },
+            onRotateBuildSelection: {
+                store.rotateBuildSelection()
+            },
+            onConfirmBuildPreview: {
+                store.confirmBuildPreview()
+            },
+            onRemoveSelectedBuildDecoration: {
+                store.removeSelectedBuildDecoration()
+            },
+            onExitBuildMode: {
+                store.exitBuildMode()
             }
         )
         .task(id: scenePhase) {

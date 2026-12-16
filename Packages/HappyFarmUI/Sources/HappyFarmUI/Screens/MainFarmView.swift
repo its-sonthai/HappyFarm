@@ -35,6 +35,20 @@ public struct MainFarmView: View {
     public let onRestorePurchases: () -> Void
     public let onWatchRewardedAd: (RewardedAdBonusKind) -> Void
 
+    // Phase 6 & 7: Build Mode & Landscape Camera / Tester Mode hooks
+    public let buildModeCatalogDecorationId: String?
+    public let buildModeSelectedPlacedId: UUID?
+    public let buildModePreviewOrigin: GridCoord?
+    public let buildModePreviewRotation: Int
+    public let buildModePreviewValid: Bool
+    public let onEnterBuildMode: () -> Void
+    public let onSelectBuildDecoration: (String) -> Void
+    public let onRotateBuildSelection: () -> Void
+    public let onConfirmBuildPreview: () -> Void
+    public let onRemoveSelectedBuildDecoration: () -> Void
+    public let onExitBuildMode: () -> Void
+    public let onOpenTesterMode: (() -> Void)?
+
     @State private var showSeedShop = false
     @State private var showAnimalShop = false
     @State private var showFactoryDirectory = false
@@ -47,6 +61,9 @@ public struct MainFarmView: View {
     @State private var showPets = false
     @State private var showSettings = false
     @State private var showGemShop = false
+    @State private var isLeftDockExpanded = true
+    @State private var isRightDockExpanded = true
+    @State private var isFollowingCamera = false
 
     public init(
         state: FarmState,
@@ -75,7 +92,19 @@ public struct MainFarmView: View {
         onDismissOfflineSummary: @escaping () -> Void = {},
         onPurchaseProduct: @escaping (FarmProductID) -> Void = { _ in },
         onRestorePurchases: @escaping () -> Void = {},
-        onWatchRewardedAd: @escaping (RewardedAdBonusKind) -> Void = { _ in }
+        onWatchRewardedAd: @escaping (RewardedAdBonusKind) -> Void = { _ in },
+        buildModeCatalogDecorationId: String? = nil,
+        buildModeSelectedPlacedId: UUID? = nil,
+        buildModePreviewOrigin: GridCoord? = nil,
+        buildModePreviewRotation: Int = 0,
+        buildModePreviewValid: Bool = false,
+        onEnterBuildMode: @escaping () -> Void = {},
+        onSelectBuildDecoration: @escaping (String) -> Void = { _ in },
+        onRotateBuildSelection: @escaping () -> Void = {},
+        onConfirmBuildPreview: @escaping () -> Void = {},
+        onRemoveSelectedBuildDecoration: @escaping () -> Void = {},
+        onExitBuildMode: @escaping () -> Void = {},
+        onOpenTesterMode: (() -> Void)? = nil
     ) {
         self.state = state
         self.catalog = catalog
@@ -104,12 +133,24 @@ public struct MainFarmView: View {
         self.onPurchaseProduct = onPurchaseProduct
         self.onRestorePurchases = onRestorePurchases
         self.onWatchRewardedAd = onWatchRewardedAd
+        self.buildModeCatalogDecorationId = buildModeCatalogDecorationId
+        self.buildModeSelectedPlacedId = buildModeSelectedPlacedId
+        self.buildModePreviewOrigin = buildModePreviewOrigin
+        self.buildModePreviewRotation = buildModePreviewRotation
+        self.buildModePreviewValid = buildModePreviewValid
+        self.onEnterBuildMode = onEnterBuildMode
+        self.onSelectBuildDecoration = onSelectBuildDecoration
+        self.onRotateBuildSelection = onRotateBuildSelection
+        self.onConfirmBuildPreview = onConfirmBuildPreview
+        self.onRemoveSelectedBuildDecoration = onRemoveSelectedBuildDecoration
+        self.onExitBuildMode = onExitBuildMode
+        self.onOpenTesterMode = onOpenTesterMode
     }
 
     private var language: AppLanguage { state.player.language }
     private var isRegularWidth: Bool { horizontalSizeClass == .regular }
-    private var sideButtonSize: CGFloat { isRegularWidth ? 60 : 52 }
-    private var bottomHeroSize: CGFloat { isRegularWidth ? 70 : 62 }
+    private var sideButtonSize: CGFloat { isRegularWidth ? 50 : 44 }
+    private var bottomHeroSize: CGFloat { isRegularWidth ? 58 : 48 }
 
     private var plotsNeedingWater: Int {
         state.world.plots.values.reduce(into: 0) { count, plot in
@@ -189,128 +230,131 @@ public struct MainFarmView: View {
             FarmCanvasView(scene: scene, activeTool: activeTool)
                 .ignoresSafeArea()
 
-            VStack(spacing: isRegularWidth ? 12 : 8) {
+            VStack(spacing: 6) {
                 topHUD
-                    .frame(maxWidth: isRegularWidth ? 860 : .infinity)
 
-                if activeTool.isPlacementTool {
-                    placementBanner
+                HStack(alignment: .top) {
+                    if activeTool.isPlacementTool && activeTool != .buildMode {
+                        placementBanner
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    } else if let toastMessage {
+                        CozyToastBanner(message: toastMessage, isError: toastIsError)
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    } else if OnboardingGuide.isActive(ftueStep: state.player.ftueStep) {
+                        OnboardingOverlay(
+                            step: state.player.ftueStep,
+                            language: language,
+                            onSelectTool: onSelectTool,
+                            onOpenQuests: { showQuests = true },
+                            onOpenMarket: { showMarket = true },
+                            onAdvanceStep: { nextStep in
+                                onDispatch(.advanceFTUE(step: nextStep))
+                            }
+                        )
                         .transition(.move(edge: .top).combined(with: .opacity))
-                } else if let toastMessage {
-                    CozyToastBanner(message: toastMessage, isError: toastIsError)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                } else if OnboardingGuide.isActive(ftueStep: state.player.ftueStep) {
-                    OnboardingOverlay(
-                        step: state.player.ftueStep,
-                        language: language,
-                        onSelectTool: onSelectTool,
-                        onOpenQuests: { showQuests = true },
-                        onOpenMarket: { showMarket = true },
-                        onAdvanceStep: { nextStep in
-                            onDispatch(.advanceFTUE(step: nextStep))
-                        }
-                    )
-                    .padding(.horizontal, 12)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                    Spacer()
                 }
+                .padding(.horizontal, isRegularWidth ? 16 : 8)
 
-                Spacer()
+                Spacer(minLength: 0)
 
-                // Left & Right Edge Cozy Quick-Access Buttons
-                HStack(alignment: .bottom) {
-                    VStack(spacing: isRegularWidth ? 12 : 9) {
-                        GlossyHeroButton(
-                            title: language == .vi ? "Nhiệm vụ" : "Quests",
-                            artName: "fx_sparkle",
-                            palette: .honeyAmber,
-                            size: sideButtonSize,
-                            badgeCount: claimableQuestCount
-                        ) {
-                            showQuests = true
+                HStack(alignment: .center) {
+                    HStack(alignment: .center, spacing: 6) {
+                        if isLeftDockExpanded {
+                            VStack(spacing: 7) {
+                                GlossyHeroButton(
+                                    title: language == .vi ? "Nhiệm vụ" : "Quests",
+                                    artName: "fx_sparkle",
+                                    palette: .honeyAmber,
+                                    size: sideButtonSize,
+                                    badgeCount: claimableQuestCount
+                                ) {
+                                    showQuests = true
+                                }
+
+                                GlossyHeroButton(
+                                    title: language == .vi ? "Quà" : "Daily",
+                                    artName: "ui_gem",
+                                    palette: .gemViolet,
+                                    size: sideButtonSize,
+                                    badgeCount: dailyRewardBadge
+                                ) {
+                                    showDailyRewards = true
+                                }
+
+                                GlossyHeroButton(
+                                    title: language == .vi ? "Thú cưng" : "Pets",
+                                    artName: state.pets.activePetId ?? "pet_corgi",
+                                    palette: .skyBlue,
+                                    size: sideButtonSize
+                                ) {
+                                    showPets = true
+                                }
+                            }
+                            .transition(.move(edge: .leading).combined(with: .opacity))
                         }
 
-                        GlossyHeroButton(
-                            title: language == .vi ? "Quà ngày" : "Daily",
-                            artName: "ui_gem",
-                            palette: .gemViolet,
-                            size: sideButtonSize,
-                            badgeCount: dailyRewardBadge
-                        ) {
-                            showDailyRewards = true
-                        }
-
-                        GlossyHeroButton(
-                            title: language == .vi ? "Túi đồ" : "Bag",
-                            artName: "ui_seed_pouch",
-                            palette: .skyBlue,
-                            size: sideButtonSize
-                        ) {
-                            showInventory = true
-                        }
-
-                        compactCreamCircleButton(artName: "ui_hammer") {
-                            showSettings = true
+                        dockToggleTab(isExpanded: isLeftDockExpanded, isLeft: true) {
+                            withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                                isLeftDockExpanded.toggle()
+                            }
                         }
                     }
-                    .padding(.leading, isRegularWidth ? 20 : 12)
+                    .padding(.leading, isRegularWidth ? 14 : 6)
 
                     Spacer()
 
-                    VStack(spacing: isRegularWidth ? 12 : 9) {
-                        if state.world.availablePlotsToPlace > 0 {
-                            GlossyHeroButton(
-                                title: language == .vi ? "+Đất" : "+Plot",
-                                artName: "plot_soil_dry",
-                                palette: .leafGreen,
-                                size: sideButtonSize,
-                                badgeCount: state.world.availablePlotsToPlace
-                            ) {
-                                onSelectTool(.placeNewPlot)
+                    HStack(alignment: .center, spacing: 6) {
+                        dockToggleTab(isExpanded: isRightDockExpanded, isLeft: false) {
+                            withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
+                                isRightDockExpanded.toggle()
                             }
                         }
 
-                        GlossyHeroButton(
-                            title: language == .vi ? "Chợ" : "Market",
-                            artName: "landmark_order_truck",
-                            palette: .leafGreen,
-                            size: sideButtonSize,
-                            badgeCount: deliverableOrderCount
-                        ) {
-                            showMarket = true
-                        }
+                        if isRightDockExpanded {
+                            VStack(spacing: 7) {
+                                GlossyHeroButton(
+                                    title: language == .vi ? "Túi" : "Bag",
+                                    artName: "ui_seed_pouch",
+                                    palette: .skyBlue,
+                                    size: sideButtonSize
+                                ) {
+                                    showInventory = true
+                                }
 
-                        GlossyHeroButton(
-                            title: language == .vi ? "Mở rộng" : "Village",
-                            artName: "prop_oak_tree",
-                            palette: .skyBlue,
-                            size: sideButtonSize
-                        ) {
-                            showExpansion = true
-                        }
+                                GlossyHeroButton(
+                                    title: language == .vi ? "Kho" : "Barn",
+                                    artName: "ui_barn",
+                                    palette: .honeyAmber,
+                                    size: sideButtonSize
+                                ) {
+                                    showStorage = true
+                                }
 
-                        GlossyHeroButton(
-                            title: language == .vi ? "Thú cưng" : "Pets",
-                            artName: state.pets.activePetId ?? "pet_corgi",
-                            palette: .honeyAmber,
-                            size: sideButtonSize
-                        ) {
-                            showPets = true
-                        }
+                                GlossyHeroButton(
+                                    title: language == .vi ? "Chợ" : "Market",
+                                    artName: "landmark_order_truck",
+                                    palette: .leafGreen,
+                                    size: sideButtonSize,
+                                    badgeCount: deliverableOrderCount
+                                ) {
+                                    showMarket = true
+                                }
 
-                        GlossyHeroButton(
-                            title: language == .vi ? "Kho" : "Barn",
-                            artName: "ui_barn",
-                            palette: .honeyAmber,
-                            size: sideButtonSize
-                        ) {
-                            showStorage = true
-                        }
-
-                        compactCreamCircleButton(artName: "ui_recenter") {
-                            onRecenterCamera()
+                                GlossyHeroButton(
+                                    title: language == .vi ? "Mở đất" : "Expand",
+                                    artName: "prop_oak_tree",
+                                    palette: .leafGreen,
+                                    size: sideButtonSize
+                                ) {
+                                    showExpansion = true
+                                }
+                            }
+                            .transition(.move(edge: .trailing).combined(with: .opacity))
                         }
                     }
-                    .padding(.trailing, isRegularWidth ? 20 : 12)
+                    .padding(.trailing, isRegularWidth ? 14 : 6)
                 }
 
                 if let selectedPlotId, let plot = state.world.plots[selectedPlotId] {
@@ -364,8 +408,31 @@ public struct MainFarmView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
 
-                cozyBottomHUD
-                    .frame(maxWidth: isRegularWidth ? 780 : .infinity)
+                if activeTool == .buildMode {
+                    BuildModeBar(
+                        state: state,
+                        catalog: catalog,
+                        selectedDecorationIdToPlace: buildModeCatalogDecorationId,
+                        selectedPlacedDecorationId: buildModeSelectedPlacedId,
+                        previewOrigin: buildModePreviewOrigin,
+                        previewRotation: buildModePreviewRotation,
+                        isPreviewValid: buildModePreviewValid,
+                        onSelectCatalogDecoration: onSelectBuildDecoration,
+                        onBuyDecoration: { decoId in
+                            onDispatch(.buyDecoration(decorationId: decoId))
+                        },
+                        onRotate: onRotateBuildSelection,
+                        onConfirm: onConfirmBuildPreview,
+                        onRemoveSelected: onRemoveSelectedBuildDecoration,
+                        onCancel: onExitBuildMode
+                    )
+                    .padding(.horizontal, isRegularWidth ? 20 : 10)
+                    .padding(.bottom, 4)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else {
+                    cozyBottomHUD
+                        .frame(maxWidth: isRegularWidth ? 960 : .infinity)
+                }
             }
             .padding(.top, 6)
             .padding(.bottom, 4)
@@ -659,67 +726,80 @@ public struct MainFarmView: View {
         .buttonStyle(CozyPressButtonStyle())
     }
 
-    // MARK: - Top Cozy Golden-Hour HUD
+    private func dockToggleTab(isExpanded: Bool, isLeft: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            CozyHaptics.lightTap()
+            action()
+        } label: {
+            Text(isLeft ? (isExpanded ? "‹" : "›") : (isExpanded ? "›" : "‹"))
+                .font(.system(size: 14, weight: .black, design: .rounded))
+                .foregroundStyle(Color(hex: "#5A3825"))
+                .frame(width: 22, height: 42)
+                .background(Color(hex: "#FFF8E7").opacity(0.88))
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(Color(hex: "#5A3825").opacity(0.65), lineWidth: 1.4))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Top Landscape Minimalist HUD
 
     private var topHUD: some View {
-        HStack(spacing: isRegularWidth ? 12 : 8) {
-            Button {
-                CozyHaptics.lightTap()
-                CozyAudioService.shared.play(.tap)
-                showSettings = true
-            } label: {
-                HStack(spacing: 8) {
-                    ZStack {
-                        Circle()
-                            .fill(Color(hex: "#C47514"))
-                            .offset(y: 2)
-                        Circle()
-                            .fill(
-                                LinearGradient(
-                                    colors: [Color(hex: "#FFE57F"), Color(hex: "#F5A623")],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                            .overlay(Circle().stroke(Color(hex: "#5A3825"), lineWidth: 2))
-                        Text("\(state.player.level)")
-                            .font(.system(size: 14, weight: .black, design: .rounded))
-                            .foregroundStyle(Color(hex: "#5A3825"))
-                    }
-                    .frame(width: 34, height: 34)
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(state.player.farmName)
-                            .font(.system(size: 11, weight: .heavy, design: .rounded))
-                            .foregroundStyle(Color(hex: "#5A3825"))
-                            .lineLimit(1)
-
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                Capsule()
-                                    .fill(Color(hex: "#DFC89E"))
-                                Capsule()
-                                    .fill(
-                                        LinearGradient(
-                                            colors: [Color(hex: "#8CE063"), Color(hex: "#52AA3B")],
-                                            startPoint: .top,
-                                            endPoint: .bottom
-                                        )
-                                    )
-                                    .frame(width: max(8, geo.size.width * xpFraction))
-                            }
+        HStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Button {
+                    CozyHaptics.lightTap()
+                    CozyAudioService.shared.play(.tap)
+                    showSettings = true
+                } label: {
+                    HStack(spacing: 7) {
+                        ZStack(alignment: .bottomTrailing) {
+                            Circle()
+                                .fill(Color(hex: "#F6E2B3"))
+                                .frame(width: 34, height: 34)
+                                .overlay(Circle().stroke(Color(hex: "#5A3825"), lineWidth: 1.8))
+                            FarmArtImage(name: "char_boy", size: 30)
+                                .clipShape(Circle())
+                                .frame(width: 34, height: 34)
+                            Text("\(state.player.level)")
+                                .font(.system(size: 10, weight: .black, design: .rounded))
+                                .foregroundStyle(Color(hex: "#5A3825"))
+                                .padding(.horizontal, 4)
+                                .padding(.vertical, 1)
+                                .background(Color(hex: "#FFE074"))
+                                .clipShape(Capsule())
+                                .overlay(Capsule().stroke(Color(hex: "#5A3825"), lineWidth: 1.2))
+                                .offset(x: 4, y: 2)
                         }
-                        .frame(width: isRegularWidth ? 96 : 68, height: 8)
+
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(state.player.farmName)
+                                .font(.system(size: 11.5, weight: .heavy, design: .rounded))
+                                .foregroundStyle(Color(hex: "#5A3825"))
+                                .lineLimit(1)
+
+                            GeometryReader { geo in
+                                ZStack(alignment: .leading) {
+                                    Capsule()
+                                        .fill(Color(hex: "#DFC89E"))
+                                    Capsule()
+                                        .fill(
+                                            LinearGradient(
+                                                colors: [Color(hex: "#8CE063"), Color(hex: "#52AA3B")],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            )
+                                        )
+                                        .frame(width: max(8, geo.size.width * xpFraction))
+                                }
+                            }
+                            .frame(width: isRegularWidth ? 110 : 88, height: 7)
+                        }
                     }
-                }
-                .padding(.leading, 6)
-                .padding(.trailing, 12)
-                .padding(.vertical, 5)
-                .background(
-                    ZStack {
-                        Capsule()
-                            .fill(Color(hex: "#B98B56"))
-                            .offset(y: 2.5)
+                    .padding(.leading, 6)
+                    .padding(.trailing, 12)
+                    .padding(.vertical, 4)
+                    .background(
                         Capsule()
                             .fill(
                                 LinearGradient(
@@ -728,51 +808,97 @@ public struct MainFarmView: View {
                                     endPoint: .bottom
                                 )
                             )
-                            .overlay(Capsule().stroke(Color(hex: "#6B4326").opacity(0.75), lineWidth: 1.8))
-                    }
-                )
-            }
-            .buttonStyle(CozyPressButtonStyle())
-
-            Spacer()
-
-            CozyResourcePill(artName: "ui_coin", value: "\(state.player.coins)")
-            Button {
-                CozyHaptics.lightTap()
-                CozyAudioService.shared.play(.tap)
-                showGemShop = true
-            } label: {
-                CozyResourcePill(artName: "ui_gem", value: "\(state.player.gems)")
-            }
-            .buttonStyle(CozyPressButtonStyle())
-
-            Button {
-                CozyHaptics.lightTap()
-                CozyAudioService.shared.play(.tap)
-                onDispatch(.setLanguage(language == .vi ? .en : .vi))
-            } label: {
-                ZStack {
-                    Circle()
-                        .fill(Color(hex: "#C47514"))
-                        .offset(y: 2)
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [Color(hex: "#FFE074"), Color(hex: "#F2A127")],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                        .overlay(Circle().stroke(Color(hex: "#5A3825"), lineWidth: 1.8))
-                    Text(language == .vi ? "VI" : "EN")
-                        .font(.system(size: 11, weight: .black, design: .rounded))
-                        .foregroundStyle(Color(hex: "#5A3825"))
+                            .overlay(Capsule().stroke(Color(hex: "#6B4326").opacity(0.75), lineWidth: 1.6))
+                    )
                 }
-                .frame(width: 34, height: 34)
+                .buttonStyle(CozyPressButtonStyle())
+
+                CozyResourcePill(artName: "ui_coin", value: "\(state.player.coins)")
+
+                Button {
+                    CozyHaptics.lightTap()
+                    CozyAudioService.shared.play(.tap)
+                    showGemShop = true
+                } label: {
+                    CozyResourcePill(artName: "ui_gem", value: "\(state.player.gems)")
+                }
+                .buttonStyle(CozyPressButtonStyle())
             }
-            .buttonStyle(CozyPressButtonStyle())
+
+            Spacer(minLength: 8)
+
+            HStack(spacing: 6) {
+                Button {
+                    CozyHaptics.lightTap()
+                    scene.toggleCameraFollow()
+                    isFollowingCamera = scene.isCameraFollowingPlayer
+                } label: {
+                    Text(isFollowingCamera ? (language == .vi ? "Theo NV" : "Follow") : (language == .vi ? "Tự do" : "Free"))
+                        .font(.system(size: 10, weight: .black, design: .rounded))
+                        .foregroundStyle(isFollowingCamera ? .white : Color(hex: "#5A3825"))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 7)
+                        .background(isFollowingCamera ? Color(hex: "#52AA3B") : Color(hex: "#FFF8E7"))
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(Color(hex: "#5A3825"), lineWidth: 1.6))
+                }
+                .buttonStyle(CozyPressButtonStyle())
+
+                compactCreamCircleButton(artName: "ui_recenter") {
+                    isFollowingCamera = false
+                    scene.isCameraFollowingPlayer = false
+                    onRecenterCamera()
+                }
+
+                compactCreamCircleButton(artName: "ui_hammer") {
+                    showSettings = true
+                }
+
+                Button {
+                    CozyHaptics.lightTap()
+                    CozyAudioService.shared.play(.tap)
+                    onDispatch(.setLanguage(language == .vi ? .en : .vi))
+                } label: {
+                    ZStack {
+                        Circle()
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color(hex: "#FFE074"), Color(hex: "#F2A127")],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                            .overlay(Circle().stroke(Color(hex: "#5A3825"), lineWidth: 1.6))
+                        Text(language == .vi ? "VI" : "EN")
+                            .font(.system(size: 10.5, weight: .black, design: .rounded))
+                            .foregroundStyle(Color(hex: "#5A3825"))
+                    }
+                    .frame(width: 34, height: 34)
+                }
+                .buttonStyle(CozyPressButtonStyle())
+
+                #if DEBUG
+                if let onOpenTesterMode {
+                    Button {
+                        CozyHaptics.lightTap()
+                        onOpenTesterMode()
+                    } label: {
+                        Text("TEST")
+                            .font(.system(size: 10, weight: .black, design: .rounded))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 7)
+                            .background(Color(hex: "#D64550"))
+                            .clipShape(Capsule())
+                            .overlay(Capsule().stroke(Color(hex: "#5A3825"), lineWidth: 1.6))
+                    }
+                    .buttonStyle(CozyPressButtonStyle())
+                }
+                #endif
+            }
         }
-        .padding(.horizontal, isRegularWidth ? 20 : 12)
+        .padding(.horizontal, isRegularWidth ? 16 : 8)
+        .padding(.top, 2)
     }
 
     // MARK: - Bottom Cozy Game Bar
@@ -860,6 +986,15 @@ public struct MainFarmView: View {
                 }
                 .padding(.horizontal, 4)
                 .padding(.top, 8)
+            }
+
+            GlossyHeroButton(
+                title: language == .vi ? "Xây" : "Build",
+                artName: "ui_hammer",
+                palette: .leafGreen,
+                size: bottomHeroSize
+            ) {
+                onEnterBuildMode()
             }
 
             GlossyHeroButton(
