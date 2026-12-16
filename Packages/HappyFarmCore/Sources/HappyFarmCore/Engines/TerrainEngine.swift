@@ -28,7 +28,7 @@ public enum TerrainEngine {
         state.world.availablePlotsToPlace -= 1
         state.world.terrainOverrides[coord.terrainStorageKey] = .tilledSoil
 
-        let xpEvents = ProgressionEngine.grantXP(2, to: &state, catalog: catalog)
+        let xpEvents = EconomyLedger.grantXP(2, state: &state, catalog: catalog)
         return .success([.tileTilled(plotId: newPlot.id, coord: coord)] + xpEvents)
     }
 
@@ -75,7 +75,7 @@ public enum TerrainEngine {
         state.world.expansionMaterials[matId, default: 0] += matAmt
         state.player.coins += obstacle.kind.rewardCoins
 
-        let xpEvents = ProgressionEngine.grantXP(obstacle.kind.rewardXP, to: &state, catalog: catalog)
+        let xpEvents = EconomyLedger.grantXP(obstacle.kind.rewardXP, state: &state, catalog: catalog)
         return .success([
             .obstacleCleared(
                 obstacleId: obstacleId,
