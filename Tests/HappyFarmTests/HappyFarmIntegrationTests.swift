@@ -417,4 +417,60 @@ final class HappyFarmIntegrationTests: XCTestCase {
         // 3. Verify Xcode testing StoreConfig.storekit is excluded from the app bundle
         XCTAssertNil(appBundle.url(forResource: "StoreConfig", withExtension: "storekit"))
     }
+
+    // MARK: - Acceptance Test 7: Close and reopen verifies exact crop visual growth stage & production progress
+
+    @MainActor
+    func testAcceptanceTest7CloseAndReopenRestoresExactCropStageAndProductionProgress() throws {
+        let catalog = try GameCatalog.loadBundled()
+        let repo = try SwiftDataFarmRepository(inMemory: true)
+        let clock = MutableTestClock(initialDate: Date(timeIntervalSince1970: 1_760_000_000))
+        let suiteName = "happyfarm.test.accept7.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let prefs = FarmPreferences(defaults: defaults)
+
+        var seedState = InitialFarmStateFactory.makeInitialState(catalog: catalog, now: clock.now(), language: .en)
+        seedState.player.level = 3
+        seedState.player.coins = 2000
+        seedState.storage.items["seed_carrot"] = 4
+        seedState.storage.items["crop_wheat"] = 6
+        try repo.save(seedState, at: clock.now())
+
+        let store = GameStore(catalog: catalog, repository: repo, clock: clock, preferences: prefs)
+        let plotIds = Array(store.state.world.plots.keys.prefix(2))
+        let plotA = plotIds[0]
+        let plotB = plotIds[1]
+
+        // Plant & water 2 Carrots (120s growth) + build Feed Mill & enqueue 2 Flour (60s each)
+        _ = try store.dispatch(.plantCrop(plotId: plotA, cropId: "carrot")).get()
+        _ = try store.dispatch(.waterPlot(plotId: plotA)).get()
+        _ = try store.dispatch(.plantCrop(plotId: plotB, cropId: "carrot")).get()
+        _ = try store.dispatch(.waterPlot(plotId: plotB)).get()
+
+        _ = try store.dispatch(.buildProductionBuilding(buildingId: "feed_mill", origin: GridCoord(x: 14, y: 16))).get()
+        let millId = try XCTUnwrap(store.state.world.buildings.keys.first)
+        _ = try store.dispatch(.enqueueRecipe(buildingInstanceId: millId, recipeId: "recipe_flour")).get()
+        _ = try store.dispatch(.enqueueRecipe(buildingInstanceId: millId, recipeId: "recipe_flour")).get()
+
+        // Close the app (background persist)
+        store.onSceneEnteredBackground()
+
+        // Reopen 72 seconds later -> Carrot at 60% = .growing stage; 1st Flour done (in tray), 2nd Flour 20% done!
+        clock.advance(by: 72)
+        let reopenedMid = GameStore(catalog: catalog, repository: repo, clock: clock, preferences: prefs)
+        XCTAssertEqual(reopenedMid.scene.cropNodes[plotA]?.growthStage, .growing)
+        XCTAssertEqual(reopenedMid.scene.cropNodes[plotA]?.activeCropSpriteCount, 1)
+        XCTAssertEqual(reopenedMid.state.world.buildings[millId]?.completedOutputs.count, 1)
+        XCTAssertEqual(reopenedMid.state.world.buildings[millId]?.queue.count, 1)
+
+        // Close again and reopen 60 seconds later (132s total) -> both Carrots .readyForHarvest & both Flour completed!
+        reopenedMid.onSceneEnteredBackground()
+        clock.advance(by: 60)
+        let reopenedDone = GameStore(catalog: catalog, repository: repo, clock: clock, preferences: prefs)
+        XCTAssertEqual(reopenedDone.scene.cropNodes[plotA]?.growthStage, .readyForHarvest)
+        XCTAssertEqual(reopenedDone.scene.cropNodes[plotB]?.growthStage, .readyForHarvest)
+        XCTAssertEqual(reopenedDone.state.world.buildings[millId]?.completedOutputs.count, 2)
+        XCTAssertTrue(reopenedDone.state.world.buildings[millId]?.queue.isEmpty ?? false)
+    }
 }

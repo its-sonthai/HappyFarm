@@ -3,26 +3,43 @@ import Foundation
 import HappyFarmCore
 import SpriteKit
 
+/// Renders an illustrated Animal Pen enclosure and manages persistent `AnimalEntityNode`s
+/// with autonomous movement, smooth multi-frame animations, and zero destructive rebuilds.
 @MainActor
 public final class AnimalPenNode: SKNode {
     public let penId: UUID
-    private let animalDef: AnimalDefinition
+    public let animalDef: AnimalDefinition
     private let projection: IsometricProjection
 
     private let baseGroup = SKNode()
     private let animalsGroup = SKNode()
     private let badgeGroup = SKNode()
 
-    private var lastSignature: String = ""
+    public private(set) var animalNodes: [UUID: AnimalEntityNode] = [:]
+    private var lastBadgeSignature: String = ""
+
+    private let wanderBounds: CGRect
+    private let troughPoint: CGPoint
+    private let waterPoint: CGPoint
 
     public init(penId: UUID, animalDef: AnimalDefinition, projection: IsometricProjection) {
         self.penId = penId
         self.animalDef = animalDef
         self.projection = projection
+
+        let isLarge = animalDef.penFootprint.width >= 3
+        self.wanderBounds = isLarge
+            ? CGRect(x: -66, y: -42, width: 132, height: 52)
+            : CGRect(x: -54, y: -36, width: 108, height: 44)
+        self.troughPoint = CGPoint(x: wanderBounds.minX + 20, y: wanderBounds.midY + 6)
+        self.waterPoint = CGPoint(x: wanderBounds.maxX - 18, y: wanderBounds.midY - 6)
+
         super.init()
 
         addChild(baseGroup)
+        animalsGroup.zPosition = 2
         addChild(animalsGroup)
+        badgeGroup.zPosition = 40
         addChild(badgeGroup)
         buildIllustratedEnclosure()
     }
@@ -33,22 +50,78 @@ public final class AnimalPenNode: SKNode {
     }
 
     public func sync(with pen: AnimalPenState, language: AppLanguage) {
+        // 1. Differential sync of persistent AnimalEntityNodes (NEVER destroys active animals!)
+        let currentIds = Set(pen.animals.map(\.id))
+        for (existingId, node) in animalNodes where !currentIds.contains(existingId) {
+            node.removeFromParent()
+            animalNodes.removeValue(forKey: existingId)
+        }
+
+        let spawnSlots: [CGPoint] = [
+            CGPoint(x: -32, y: -12),
+            CGPoint(x: 26, y: -14),
+            CGPoint(x: -4, y: -28),
+            CGPoint(x: -42, y: -26),
+            CGPoint(x: 34, y: -26),
+            CGPoint(x: 4, y: -4)
+        ]
+
+        for (idx, instance) in pen.animals.enumerated() {
+            let entity: AnimalEntityNode
+            if let existing = animalNodes[instance.id] {
+                entity = existing
+            } else {
+                let spawn = spawnSlots[idx % spawnSlots.count]
+                let created = AnimalEntityNode(
+                    animalInstanceId: instance.id,
+                    animalId: pen.animalId,
+                    initialPosition: spawn
+                )
+                animalsGroup.addChild(created)
+                animalNodes[instance.id] = created
+                entity = created
+            }
+            entity.syncGameplayStatus(instance.status)
+        }
+
+        // 2. Differential sync of floating product/hungry badge
         let readyCount = pen.animals.filter { $0.status == .readyToCollect }.count
         let hungryCount = pen.animals.filter { $0.status == .hungry }.count
-        let producingCount = pen.animals.count - readyCount - hungryCount
-        let signature = "\(pen.tier)_\(pen.animals.count)_\(readyCount)_\(hungryCount)_\(producingCount)_\(language.rawValue)"
-
-        guard signature != lastSignature else { return }
-        lastSignature = signature
-
-        rebuildAnimals(pen: pen)
-        rebuildStatusBadge(readyCount: readyCount, hungryCount: hungryCount, pen: pen, language: language)
+        let badgeSignature = "\(pen.animals.count)_\(readyCount)_\(hungryCount)_\(language.rawValue)"
+        if badgeSignature != lastBadgeSignature {
+            lastBadgeSignature = badgeSignature
+            rebuildStatusBadge(readyCount: readyCount, hungryCount: hungryCount, pen: pen, language: language)
+        }
     }
 
-    /// Uses dedicated illustrated isometric Animal Pen & Shelter sprite (zero primitive SKShapeNodes!).
+    /// Drives per-frame autonomous movement, steering, and separation for every animal in this pen.
+    public func updateAnimals(deltaTime dt: TimeInterval) {
+        guard !animalNodes.isEmpty else { return }
+        let peers = Array(animalNodes.values)
+        for entity in peers {
+            entity.update(
+                deltaTime: dt,
+                bounds: wanderBounds,
+                troughPoint: troughPoint,
+                waterPoint: waterPoint,
+                peers: peers
+            )
+        }
+    }
+
+    public func triggerAllAnimalsInteraction() {
+        for entity in animalNodes.values {
+            entity.triggerInteraction()
+        }
+    }
+
     private func buildIllustratedEnclosure() {
         let targetWidth: CGFloat = animalDef.penFootprint.width >= 3 ? 286 : 244
-        let shadow = CozyArtworkFactory.makeSoftShadow(width: targetWidth * 0.92, height: targetWidth * 0.46, alpha: 0.22)
+        let shadow = CozyArtworkFactory.makeContactShadow(
+            width: targetWidth * 0.94,
+            height: targetWidth * 0.48,
+            alpha: 0.30
+        )
         shadow.position = CGPoint(x: 0, y: -12)
         baseGroup.addChild(shadow)
 
@@ -57,114 +130,10 @@ public final class AnimalPenNode: SKNode {
             targetWidth: targetWidth
         )
         penSprite.anchorPoint = CGPoint(x: 0.5, y: 0.42)
-        penSprite.position = CGPoint(x: 0, y: 0)
+        penSprite.position = .zero
         baseGroup.addChild(penSprite)
     }
 
-    private func rebuildAnimals(pen: AnimalPenState) {
-        animalsGroup.removeAllChildren()
-
-        let slotOffsets: [CGPoint] = [
-            CGPoint(x: -36, y: -6),
-            CGPoint(x: 28, y: -8),
-            CGPoint(x: -6, y: -28),
-            CGPoint(x: -44, y: -26),
-            CGPoint(x: 34, y: -26),
-            CGPoint(x: 2, y: 4)
-        ]
-
-        let spriteWidth: CGFloat = (animalDef.id == "chicken" || animalDef.id == "duck") ? 46 : 58
-        let idleTex = FarmArtCatalog.texture(named: FarmArtCatalog.animalSpriteName(animalId: animalDef.id))
-        let walkTex = FarmArtCatalog.texture(named: FarmArtCatalog.animalWalkSpriteName(animalId: animalDef.id)) ?? idleTex
-        let eatTex = FarmArtCatalog.texture(named: FarmArtCatalog.animalEatSpriteName(animalId: animalDef.id)) ?? idleTex
-
-        for (idx, instance) in pen.animals.enumerated() {
-            let holder = SKNode()
-            holder.position = slotOffsets[idx % slotOffsets.count]
-            holder.zPosition = CGFloat(25 - idx)
-
-            let shadow = CozyArtworkFactory.makeSoftShadow(width: spriteWidth * 0.7, height: spriteWidth * 0.28, alpha: 0.25)
-            shadow.position = CGPoint(x: 0, y: -4)
-            holder.addChild(shadow)
-
-            let sprite = CozyArtworkFactory.makeSprite(
-                named: FarmArtCatalog.animalSpriteName(animalId: animalDef.id),
-                targetWidth: spriteWidth
-            )
-            sprite.anchorPoint = CGPoint(x: 0.5, y: 0.16)
-            let startFlipped = idx.isMultiple(of: 2)
-            sprite.xScale = startFlipped ? -1.0 : 1.0
-            holder.addChild(sprite)
-
-            let phaseDelay = Double(idx) * 0.35
-
-            switch instance.status {
-            case .hungry:
-                // Gentle idle breathing + occasional expectant glance
-                let breathe = SKAction.repeatForever(
-                    SKAction.sequence([
-                        SKAction.scaleY(to: 1.04, duration: 0.8),
-                        SKAction.scaleY(to: 0.98, duration: 0.8)
-                    ])
-                )
-                sprite.run(SKAction.sequence([SKAction.wait(forDuration: phaseDelay), breathe]))
-
-            case .producing:
-                // Real Multi-Frame Animation: Alternating Walking Patrol + Pecking/Grazing Eating Cycle!
-                if let idleTex, let walkTex, let eatTex {
-                    let walkStepFrames = SKAction.animate(with: [idleTex, walkTex], timePerFrame: 0.24, resize: false, restore: false)
-                    let eatFrames = SKAction.animate(with: [eatTex, idleTex, eatTex, idleTex], timePerFrame: 0.36, resize: false, restore: false)
-
-                    let spriteAnim = SKAction.repeatForever(
-                        SKAction.sequence([
-                            SKAction.scaleX(to: -1.0, duration: 0.05),
-                            SKAction.repeat(walkStepFrames, count: 3),
-                            eatFrames,
-                            SKAction.wait(forDuration: 0.5),
-                            SKAction.scaleX(to: 1.0, duration: 0.05),
-                            SKAction.repeat(walkStepFrames, count: 3),
-                            eatFrames,
-                            SKAction.wait(forDuration: 0.6)
-                        ])
-                    )
-                    let holderMove = SKAction.repeatForever(
-                        SKAction.sequence([
-                            SKAction.wait(forDuration: 0.05),
-                            SKAction.moveBy(x: 16, y: 5, duration: 1.44),
-                            SKAction.wait(forDuration: 1.94),
-                            SKAction.wait(forDuration: 0.05),
-                            SKAction.moveBy(x: -16, y: -5, duration: 1.44),
-                            SKAction.wait(forDuration: 2.04)
-                        ])
-                    )
-                    sprite.run(SKAction.sequence([SKAction.wait(forDuration: phaseDelay), spriteAnim]))
-                    holder.run(SKAction.sequence([SKAction.wait(forDuration: phaseDelay), holderMove]))
-                }
-
-            case .readyToCollect:
-                // Joyful ready hop + proud flutter!
-                let hop = SKAction.repeatForever(
-                    SKAction.sequence([
-                        SKAction.group([
-                            SKAction.moveBy(x: 0, y: 8, duration: 0.26),
-                            SKAction.scaleY(to: 1.08, duration: 0.26)
-                        ]),
-                        SKAction.group([
-                            SKAction.moveBy(x: 0, y: -8, duration: 0.26),
-                            SKAction.scaleY(to: 0.94, duration: 0.26)
-                        ]),
-                        SKAction.scaleY(to: 1.0, duration: 0.12),
-                        SKAction.wait(forDuration: 0.45)
-                    ])
-                )
-                sprite.run(SKAction.sequence([SKAction.wait(forDuration: phaseDelay), hop]))
-            }
-
-            animalsGroup.addChild(holder)
-        }
-    }
-
-    /// Illustrated floating status bubble using real Product / Feed icons (ZERO emojis!).
     private func rebuildStatusBadge(readyCount: Int, hungryCount: Int, pen: AnimalPenState, language: AppLanguage) {
         badgeGroup.removeAllChildren()
 

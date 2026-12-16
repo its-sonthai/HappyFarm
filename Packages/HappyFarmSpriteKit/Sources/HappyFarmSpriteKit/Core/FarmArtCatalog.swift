@@ -10,10 +10,139 @@ import UIKit
 import AppKit
 #endif
 
+public enum CropVisualStage: Int, CaseIterable, Equatable, Hashable, Sendable {
+    case emptySoil = 0
+    case seed = 1
+    case seedling = 2
+    case young = 3
+    case growing = 4
+    case mature = 5
+    case readyForHarvest = 6
+
+    public static func from(plotStage: PlotStage, progress: Double) -> CropVisualStage {
+        switch plotStage {
+        case .emptySoil:
+            return .emptySoil
+        case .planted:
+            return .seed
+        case .growing:
+            let clamped = min(1.0, max(0.0, progress))
+            if clamped < 0.20 {
+                return .seedling
+            } else if clamped < 0.45 {
+                return .young
+            } else if clamped < 0.75 {
+                return .growing
+            } else {
+                return .mature
+            }
+        case .readyToHarvest:
+            return .readyForHarvest
+        }
+    }
+}
+
+public enum AnimalAnimationState: String, CaseIterable, Equatable, Hashable, Sendable {
+    case idle
+    case walking
+    case running
+    case eating
+    case drinking
+    case sleeping
+    case producing
+    case interacting
+
+    public var assetKey: String {
+        switch self {
+        case .idle: return "idle"
+        case .walking: return "walk"
+        case .running: return "run"
+        case .eating: return "eat"
+        case .drinking: return "drink"
+        case .sleeping: return "sleep"
+        case .producing: return "produce"
+        case .interacting: return "interact"
+        }
+    }
+
+    public var frameCount: Int {
+        switch self {
+        case .idle: return 4
+        case .walking: return 6
+        case .running: return 4
+        case .eating: return 4
+        case .drinking: return 4
+        case .sleeping: return 3
+        case .producing: return 4
+        case .interacting: return 4
+        }
+    }
+
+    public var timePerFrame: TimeInterval {
+        switch self {
+        case .idle: return 0.32
+        case .walking: return 0.13
+        case .running: return 0.09
+        case .eating: return 0.22
+        case .drinking: return 0.24
+        case .sleeping: return 0.55
+        case .producing: return 0.18
+        case .interacting: return 0.16
+        }
+    }
+}
+
+public enum FarmerAnimationState: String, CaseIterable, Equatable, Hashable, Sendable {
+    case idle
+    case walking
+    case running
+    case planting
+    case watering
+    case harvesting
+    case interacting
+
+    public var assetKey: String {
+        switch self {
+        case .idle: return "idle"
+        case .walking: return "walk"
+        case .running: return "run"
+        case .planting: return "plant"
+        case .watering: return "water"
+        case .harvesting: return "harvest"
+        case .interacting: return "interact"
+        }
+    }
+
+    public var frameCount: Int {
+        switch self {
+        case .idle: return 4
+        case .walking: return 6
+        case .running: return 6
+        case .planting: return 4
+        case .watering: return 4
+        case .harvesting: return 4
+        case .interacting: return 4
+        }
+    }
+
+    public var timePerFrame: TimeInterval {
+        switch self {
+        case .idle: return 0.34
+        case .walking: return 0.11
+        case .running: return 0.075
+        case .planting: return 0.14
+        case .watering: return 0.15
+        case .harvesting: return 0.12
+        case .interacting: return 0.15
+        }
+    }
+}
+
 @MainActor
 public enum FarmArtCatalog {
     private static var textureCache: [String: SKTexture] = [:]
     private static var swiftUIImageCache: [String: Image] = [:]
+    private static var frameSequenceCache: [String: [SKTexture]] = [:]
 
     public static var cachedTextureCount: Int { textureCache.count }
     public static var cachedSwiftUIImageCount: Int { swiftUIImageCache.count }
@@ -21,6 +150,7 @@ public enum FarmArtCatalog {
     public static func clearCaches() {
         textureCache.removeAll()
         swiftUIImageCache.removeAll()
+        frameSequenceCache.removeAll()
     }
 
     public static func resourceURL(named name: String) -> URL? {
@@ -69,6 +199,76 @@ public enum FarmArtCatalog {
         swiftUIImageCache[name] = image
         return image
     }
+
+    // MARK: - 7-Stage Botanical Crop Textures
+
+    public static func cropStageSpriteName(cropId: String, stage: CropVisualStage) -> String? {
+        guard stage != .emptySoil else { return nil }
+        return "crop_\(cropId)_s\(stage.rawValue)"
+    }
+
+    public static func cropStageTexture(cropId: String, stage: CropVisualStage) -> SKTexture? {
+        guard let name = cropStageSpriteName(cropId: cropId, stage: stage) else { return nil }
+        return texture(named: name) ?? texture(named: cropSpriteName(cropId: cropId))
+    }
+
+    // MARK: - Multi-Frame Animal & Farmer Texture Sequences
+
+    public static func animalAnimationFrames(animalId: String, state: AnimalAnimationState) -> [SKTexture] {
+        let cacheKey = "animal_\(animalId)_\(state.assetKey)"
+        if let cached = frameSequenceCache[cacheKey] {
+            return cached
+        }
+        var frames: [SKTexture] = []
+        frames.reserveCapacity(state.frameCount)
+        for idx in 0..<state.frameCount {
+            if let tex = texture(named: "\(cacheKey)_f\(idx)") {
+                frames.append(tex)
+            }
+        }
+        if frames.isEmpty, let fallback = texture(named: animalSpriteName(animalId: animalId)) {
+            frames = [fallback]
+        }
+        frameSequenceCache[cacheKey] = frames
+        return frames
+    }
+
+    public static func farmerAnimationFrames(state: FarmerAnimationState) -> [SKTexture] {
+        let cacheKey = "farmer_\(state.assetKey)"
+        if let cached = frameSequenceCache[cacheKey] {
+            return cached
+        }
+        var frames: [SKTexture] = []
+        frames.reserveCapacity(state.frameCount)
+        for idx in 0..<state.frameCount {
+            if let tex = texture(named: "\(cacheKey)_f\(idx)") {
+                frames.append(tex)
+            }
+        }
+        if frames.isEmpty, let fallback = texture(named: "char_boy") {
+            frames = [fallback]
+        }
+        frameSequenceCache[cacheKey] = frames
+        return frames
+    }
+
+    public static func pondAnimationFrames() -> [SKTexture] {
+        let cacheKey = "prop_pond_ripples"
+        if let cached = frameSequenceCache[cacheKey] {
+            return cached
+        }
+        let frames = (0..<3).compactMap { texture(named: "prop_pond_f\($0)") }
+        let resolved = frames.isEmpty ? (texture(named: "prop_pond").map { [$0] } ?? []) : frames
+        frameSequenceCache[cacheKey] = resolved
+        return resolved
+    }
+
+    /// True if animal master frames naturally face right (+X).
+    public static func animalNaturallyFacesRight(animalId: String) -> Bool {
+        animalId == "chicken" || animalId == "sheep"
+    }
+
+    // MARK: - UI & Building Sprite Name Mapping
 
     public static func cropSpriteName(cropId: String) -> String {
         "crop_\(cropId)"

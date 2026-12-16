@@ -27,22 +27,30 @@ enum CozyArtworkFactory {
         return SKSpriteNode(color: .clear, size: CGSize(width: targetWidth, height: targetWidth))
     }
 
-    static func makeSoftShadow(width: CGFloat, height: CGFloat, alpha: CGFloat = 0.24) -> SKShapeNode {
-        let shadow = SKShapeNode(ellipseOf: CGSize(width: width, height: height))
-        shadow.fillColor = SKColor(happyFarmHex: "#3A4E1F", alpha: alpha)
-        shadow.strokeColor = .clear
-        return shadow
+    /// Soft feathered radial contact shadow texture grounded beneath entities, buildings, and trees.
+    static func makeContactShadow(width: CGFloat, height: CGFloat, alpha: CGFloat = 0.42) -> SKSpriteNode {
+        if let tex = FarmArtCatalog.texture(named: "fx_contact_shadow") {
+            let shadow = SKSpriteNode(texture: tex, size: CGSize(width: width, height: height))
+            shadow.alpha = alpha
+            return shadow
+        }
+        let fallback = SKSpriteNode(color: SKColor(happyFarmHex: "#3A4E1F", alpha: alpha * 0.5), size: CGSize(width: width, height: height))
+        return fallback
     }
 
-    /// Hand-painted sandstone & cobblestone isometric footpath tile (zero SKShapeNode geometry).
+    static func makeSoftShadow(width: CGFloat, height: CGFloat, alpha: CGFloat = 0.32) -> SKSpriteNode {
+        makeContactShadow(width: width, height: height, alpha: alpha)
+    }
+
+    /// Hand-painted sandstone & cobblestone isometric footpath tile.
     static func makeSunlitPathTile(projection: IsometricProjection) -> SKNode {
         makeSprite(named: "path_cobble_tile", targetWidth: projection.tileWidth * 1.12)
     }
 
     static func makeFarmhouseNode() -> SKNode {
         let root = SKNode()
-        let shadow = makeSoftShadow(width: 228, height: 112, alpha: 0.28)
-        shadow.position = CGPoint(x: 4, y: -52)
+        let shadow = makeContactShadow(width: 248, height: 118, alpha: 0.44)
+        shadow.position = CGPoint(x: 4, y: -48)
         root.addChild(shadow)
 
         let house = makeSprite(named: "landmark_farmhouse", targetWidth: 268)
@@ -50,7 +58,6 @@ enum CozyArtworkFactory {
         house.position = CGPoint(x: 0, y: -36)
         root.addChild(house)
 
-        // Illustrated hand-painted chimney smoke puff cycling smoothly
         let puff = makeSprite(named: "fx_puff", targetWidth: 20)
         puff.position = CGPoint(x: -66, y: 140)
         puff.alpha = 0
@@ -82,8 +89,8 @@ enum CozyArtworkFactory {
         roadUnder.position = CGPoint(x: 0, y: -24)
         root.addChild(roadUnder)
 
-        let shadow = makeSoftShadow(width: 184, height: 84, alpha: 0.24)
-        shadow.position = CGPoint(x: 2, y: -28)
+        let shadow = makeContactShadow(width: 196, height: 90, alpha: 0.38)
+        shadow.position = CGPoint(x: 2, y: -26)
         root.addChild(shadow)
 
         let truckAndBoard = makeSprite(named: "landmark_order_truck", targetWidth: 212)
@@ -96,8 +103,8 @@ enum CozyArtworkFactory {
 
     static func makeStorageBarnNode() -> SKNode {
         let root = SKNode()
-        let shadow = makeSoftShadow(width: 196, height: 92, alpha: 0.26)
-        shadow.position = CGPoint(x: 4, y: -26)
+        let shadow = makeContactShadow(width: 212, height: 98, alpha: 0.42)
+        shadow.position = CGPoint(x: 4, y: -24)
         root.addChild(shadow)
 
         let barn = makeSprite(named: "landmark_storage_barn", targetWidth: 210)
@@ -110,8 +117,8 @@ enum CozyArtworkFactory {
 
     static func makeMarketStallNode() -> SKNode {
         let root = SKNode()
-        let shadow = makeSoftShadow(width: 168, height: 78, alpha: 0.26)
-        shadow.position = CGPoint(x: 2, y: -20)
+        let shadow = makeContactShadow(width: 182, height: 84, alpha: 0.40)
+        shadow.position = CGPoint(x: 2, y: -18)
         root.addChild(shadow)
 
         let stall = makeSprite(named: "landmark_market_stall", targetWidth: 182)
@@ -122,12 +129,23 @@ enum CozyArtworkFactory {
         return root
     }
 
+    /// Animated lily-pad pond with multi-frame water surface ripples and warm sunlit glints.
     static func makePondNode() -> SKNode {
         let root = SKNode()
-        let pond = makeSprite(named: "prop_pond", targetWidth: 224)
+        let frames = FarmArtCatalog.pondAnimationFrames()
+        let pond: SKSpriteNode
+        if let first = frames.first {
+            let aspect = first.size().width > 0 ? first.size().height / first.size().width : 0.7
+            pond = SKSpriteNode(texture: first, size: CGSize(width: 224, height: 224 * aspect))
+            if frames.count > 1 {
+                let ripple = SKAction.animate(with: frames, timePerFrame: 0.52, resize: false, restore: false)
+                pond.run(SKAction.repeatForever(ripple))
+            }
+        } else {
+            pond = makeSprite(named: "prop_pond", targetWidth: 224)
+        }
         root.addChild(pond)
 
-        // Subtle sunlit water shimmer sparkles
         for (idx, pt) in [CGPoint(x: -26, y: 6), CGPoint(x: 28, y: -10)].enumerated() {
             let glint = makeSprite(named: "fx_sparkle", targetWidth: 14)
             glint.position = pt
@@ -147,9 +165,9 @@ enum CozyArtworkFactory {
         return root
     }
 
-    static func makePropSprite(named name: String, targetWidth: CGFloat, anchorY: CGFloat = 0.22) -> SKNode {
+    static func makePropSprite(named name: String, targetWidth: CGFloat, anchorY: CGFloat = 0.20) -> SKNode {
         let root = SKNode()
-        let shadow = makeSoftShadow(width: targetWidth * 0.72, height: targetWidth * 0.34, alpha: 0.24)
+        let shadow = makeContactShadow(width: targetWidth * 0.78, height: targetWidth * 0.36, alpha: 0.38)
         shadow.position = CGPoint(x: 2, y: -4)
         root.addChild(shadow)
 
@@ -157,28 +175,54 @@ enum CozyArtworkFactory {
         sprite.anchorPoint = CGPoint(x: 0.5, y: anchorY)
         root.addChild(sprite)
 
-        if name.contains("tree") || name.contains("bush") {
-            let phaseDelay = Double((Int(targetWidth) % 7)) * 0.2
-            let sway = SKAction.repeatForever(
-                SKAction.sequence([
-                    SKAction.rotate(toAngle: 0.018, duration: 1.85),
-                    SKAction.rotate(toAngle: -0.018, duration: 1.85)
-                ])
-            )
-            sprite.run(SKAction.sequence([SKAction.wait(forDuration: phaseDelay), sway]))
+        // Natural gentle breeze animation for trees, bushes, wildflowers, and grass tufts
+        if name.contains("tree") || name.contains("bush") || name.contains("flower") || name.contains("grass") {
+            let phaseDelay = Double((Int(targetWidth) % 7)) * 0.24
+            let angle: CGFloat = name.contains("tree") ? 0.016 : 0.028
+            let dur: TimeInterval = name.contains("tree") ? 2.1 : 1.5
+            let swingA = SKAction.rotate(toAngle: angle, duration: dur)
+            swingA.timingMode = .easeInEaseOut
+            let swingB = SKAction.rotate(toAngle: -angle, duration: dur)
+            swingB.timingMode = .easeInEaseOut
+            sprite.run(SKAction.sequence([SKAction.wait(forDuration: phaseDelay), SKAction.repeatForever(SKAction.sequence([swingA, swingB]))]))
         }
 
         return root
     }
 
-    static func makeChibiCharacterNode(
+    static func makeAmbientGrassTuft(phaseOffset: TimeInterval) -> SKNode {
+        let tuft = makeSprite(named: "prop_grass_tuft", targetWidth: 38)
+        tuft.anchorPoint = CGPoint(x: 0.5, y: 0.14)
+        let left = SKAction.rotate(toAngle: 0.045, duration: 1.45)
+        left.timingMode = .easeInEaseOut
+        let right = SKAction.rotate(toAngle: -0.045, duration: 1.45)
+        right.timingMode = .easeInEaseOut
+        tuft.run(SKAction.sequence([SKAction.wait(forDuration: phaseOffset), SKAction.repeatForever(SKAction.sequence([left, right]))]))
+        return tuft
+    }
+
+    static func makeDriftingCloud(startX: CGFloat, y: CGFloat, spanWidth: CGFloat, duration: TimeInterval) -> SKNode {
+        let cloud = makeSprite(named: "fx_cloud_soft", targetWidth: 360)
+        cloud.alpha = 0.28
+        cloud.position = CGPoint(x: startX, y: y)
+        let drift = SKAction.repeatForever(
+            SKAction.sequence([
+                SKAction.moveTo(x: startX + spanWidth, duration: duration),
+                SKAction.moveTo(x: startX - spanWidth * 0.4, duration: 0)
+            ])
+        )
+        cloud.run(drift)
+        return cloud
+    }
+
+    static func makeChibiCompanionNode(
         spriteName: String,
         targetWidth: CGFloat,
         patrolOffset: CGPoint
     ) -> SKNode {
         let root = SKNode()
 
-        let shadow = makeSoftShadow(width: targetWidth * 0.65, height: targetWidth * 0.3, alpha: 0.26)
+        let shadow = makeContactShadow(width: targetWidth * 0.68, height: targetWidth * 0.30, alpha: 0.40)
         shadow.position = CGPoint(x: 0, y: -2)
         root.addChild(shadow)
 
@@ -186,33 +230,45 @@ enum CozyArtworkFactory {
         sprite.anchorPoint = CGPoint(x: 0.5, y: 0.12)
         root.addChild(sprite)
 
-        let hop = SKAction.repeatForever(
-            SKAction.sequence([
-                SKAction.moveBy(x: 0, y: 4.5, duration: 0.32),
-                SKAction.moveBy(x: 0, y: -4.5, duration: 0.32),
-                SKAction.wait(forDuration: 0.35)
-            ])
-        )
-        sprite.run(hop)
-
+        // Gentle breathing + soft footsteps cadence synced with stroll intervals
         if patrolOffset != .zero {
+            let walkDur: TimeInterval = 3.6
+            let pauseDur: TimeInterval = 2.4
             let facingOut: CGFloat = patrolOffset.x < 0 ? 1.0 : -1.0
             let facingBack: CGFloat = -facingOut
 
+            let stepBounce = SKAction.sequence([
+                SKAction.moveBy(x: 0, y: 3.5, duration: 0.22),
+                SKAction.moveBy(x: 0, y: -3.5, duration: 0.22)
+            ])
+            let walkCycles = SKAction.repeat(stepBounce, count: 8)
+            let idleBreathe = SKAction.sequence([
+                SKAction.scaleY(to: 1.03, duration: 0.6),
+                SKAction.scaleY(to: 0.99, duration: 0.6),
+                SKAction.scaleY(to: 1.03, duration: 0.6),
+                SKAction.scaleY(to: 1.0, duration: 0.6)
+            ])
+            sprite.run(SKAction.repeatForever(SKAction.sequence([walkCycles, idleBreathe])))
+
+            let outMove = SKAction.moveBy(x: patrolOffset.x, y: patrolOffset.y, duration: walkDur)
+            outMove.timingMode = .easeInEaseOut
+            let backMove = SKAction.moveBy(x: -patrolOffset.x, y: -patrolOffset.y, duration: walkDur)
+            backMove.timingMode = .easeInEaseOut
+
             let stroll = SKAction.repeatForever(
                 SKAction.sequence([
-                    SKAction.moveBy(x: patrolOffset.x, y: patrolOffset.y, duration: 3.4),
-                    SKAction.wait(forDuration: 1.8),
-                    SKAction.moveBy(x: -patrolOffset.x, y: -patrolOffset.y, duration: 3.4),
-                    SKAction.wait(forDuration: 2.0)
+                    outMove,
+                    SKAction.wait(forDuration: pauseDur),
+                    backMove,
+                    SKAction.wait(forDuration: pauseDur)
                 ])
             )
             let flipSync = SKAction.repeatForever(
                 SKAction.sequence([
-                    SKAction.scaleX(to: facingOut, duration: 0.05),
-                    SKAction.wait(forDuration: 5.15),
-                    SKAction.scaleX(to: facingBack, duration: 0.05),
-                    SKAction.wait(forDuration: 5.35)
+                    SKAction.scaleX(to: facingOut, duration: 0.08),
+                    SKAction.wait(forDuration: walkDur + pauseDur - 0.08),
+                    SKAction.scaleX(to: facingBack, duration: 0.08),
+                    SKAction.wait(forDuration: walkDur + pauseDur - 0.08)
                 ])
             )
             root.run(stroll)
@@ -222,7 +278,6 @@ enum CozyArtworkFactory {
         return root
     }
 
-    /// Illustrated wooden signpost with painted padlock icon (ZERO emoji, ZERO SKShapeNode box).
     static func makeLockedZoneSign(zone: LandZoneDefinition, language: AppLanguage) -> SKNode {
         let root = SKNode()
 

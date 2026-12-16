@@ -84,6 +84,9 @@ final class VisualSnapshotQATests: XCTestCase {
             let skView = SKView(frame: CGRect(origin: .zero, size: size))
             let scene = FarmScene(size: size)
             scene.sync(state: store.state, catalog: catalog, now: clock.now())
+            for _ in 0..<15 {
+                scene.stepSimulation(deltaTime: 1.0 / 60.0)
+            }
             skView.presentScene(scene)
             skView.layoutIfNeeded()
 

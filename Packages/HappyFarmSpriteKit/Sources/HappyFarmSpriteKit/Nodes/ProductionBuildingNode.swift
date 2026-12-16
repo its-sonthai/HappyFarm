@@ -9,7 +9,7 @@ public final class ProductionBuildingNode: SKNode {
     private let buildingDef: ProductionBuildingDefinition
     private let projection: IsometricProjection
 
-    private let shadowNode: SKShapeNode
+    private let shadowNode: SKSpriteNode
     private let spriteNode: SKSpriteNode
     private let overlayGroup = SKNode()
 
@@ -25,7 +25,7 @@ public final class ProductionBuildingNode: SKNode {
         self.instanceId = instanceId
         self.buildingDef = buildingDef
         self.projection = projection
-        self.shadowNode = CozyArtworkFactory.makeSoftShadow(width: 158, height: 74, alpha: 0.28)
+        self.shadowNode = CozyArtworkFactory.makeContactShadow(width: 174, height: 82, alpha: 0.42)
         self.spriteNode = CozyArtworkFactory.makeSprite(
             named: FarmArtCatalog.buildingSpriteName(buildingId: buildingDef.id),
             targetWidth: 186

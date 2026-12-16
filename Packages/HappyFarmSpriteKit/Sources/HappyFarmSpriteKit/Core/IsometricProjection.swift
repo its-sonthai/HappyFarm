@@ -44,6 +44,12 @@ public struct IsometricProjection: Sendable, Equatable {
         CGFloat(layer.rawValue) * 100.0 + CGFloat(coord.x + coord.y) * 2.0 + subOffset
     }
 
+    /// Continuous Y-based isometric depth sorting for the unified World Entity Layer.
+    /// Entities further south (lower worldY) automatically render in front of entities further north.
+    public func ySortedZPosition(worldY: CGFloat, tieBreaker: CGFloat = 0) -> CGFloat {
+        30_000.0 - worldY * 10.0 + tieBreaker
+    }
+
     /// Returns the 4 diamond vertices relative to a tile's center point.
     public func diamondPathPoints() -> [CGPoint] {
         let halfW = tileWidth * 0.5

@@ -1,0 +1,300 @@
+import CoreGraphics
+import Foundation
+import HappyFarmCore
+import SpriteKit
+import XCTest
+@testable import HappyFarmSpriteKit
+
+final class AnimationAndSceneIntegrationTests: XCTestCase {
+    @MainActor
+    private func makeFixture() throws -> (GameCatalog, MutableTestClock, FarmState) {
+        let catalog = try GameCatalog.loadBundled()
+        let clock = MutableTestClock(initialDate: Date(timeIntervalSince1970: 1_760_000_000))
+        let state = InitialFarmStateFactory.makeInitialState(catalog: catalog, now: clock.now(), language: .en)
+        return (catalog, clock, state)
+    }
+
+    // MARK: - Test 1: Plant Wheat and observe all 7 growth stages with zero previous-stage overlap
+
+    @MainActor
+    func test1Wheat7GrowthStagesSinglePersistentNodeAndZeroOverlap() throws {
+        let (catalog, clock, initialState) = try makeFixture()
+        var state = initialState
+        let scene = FarmScene(size: CGSize(width: 393, height: 852))
+        scene.sync(state: state, catalog: catalog, now: clock.now())
+
+        let plotId = try XCTUnwrap(state.world.plots.keys.first)
+        let cropNode = try XCTUnwrap(scene.cropNodes[plotId])
+        let persistentSprite = cropNode.cropSprite
+
+        // Stage 0: Empty Soil
+        XCTAssertEqual(cropNode.growthStage, .emptySoil)
+        XCTAssertEqual(cropNode.activeCropSpriteCount, 0)
+        XCTAssertNil(cropNode.currentTexture)
+
+        // Stage 1: Seed (planted, unwatered)
+        _ = try GameEngine.apply(.plantCrop(plotId: plotId, cropId: "wheat"), to: &state, catalog: catalog, now: clock.now()).get()
+        scene.sync(state: state, catalog: catalog, now: clock.now())
+        XCTAssertEqual(cropNode.growthStage, .seed)
+        XCTAssertEqual(cropNode.cropType, "wheat")
+        XCTAssertEqual(cropNode.activeCropSpriteCount, 1)
+        XCTAssertTrue(cropNode.cropSprite === persistentSprite, "Must reuse single persistent SKSpriteNode")
+        let texSeed = try XCTUnwrap(cropNode.currentTexture)
+        XCTAssertEqual(texSeed.size(), CGSize(width: 192, height: 192))
+
+        // Water the Wheat (30s total growth duration) and observe Stages 2..6 by real elapsed time!
+        _ = try GameEngine.apply(.waterPlot(plotId: plotId), to: &state, catalog: catalog, now: clock.now()).get()
+
+        let progressionSamples: [(TimeInterval, CropVisualStage)] = [
+            (2.0, .seedling),       // 6.7%
+            (9.0, .young),          // 30%
+            (17.0, .growing),       // 56.7%
+            (25.0, .mature),        // 83.3%
+            (31.0, .readyForHarvest) // 100%
+        ]
+
+        var seenTextures: [SKTexture] = [texSeed]
+        let baseWateredTime = clock.now()
+
+        for (elapsed, expectedStage) in progressionSamples {
+            let sampleTime = baseWateredTime.addingTimeInterval(elapsed)
+            GameEngine.tick(state: &state, catalog: catalog, now: sampleTime)
+            scene.sync(state: state, catalog: catalog, now: sampleTime)
+
+            XCTAssertEqual(cropNode.growthStage, expectedStage, "Wrong stage at elapsed=\(elapsed)s")
+            XCTAssertEqual(cropNode.activeCropSpriteCount, 1, "Only 1 crop sprite must ever be active")
+            XCTAssertTrue(cropNode.cropSprite === persistentSprite, "Must never create a new crop sprite on stage change")
+            XCTAssertEqual(cropNode.cropSprite.anchorPoint, CGPoint(x: 0.5, y: 0.18))
+
+            let tex = try XCTUnwrap(cropNode.currentTexture)
+            XCTAssertEqual(tex.size(), CGSize(width: 192, height: 192), "All crop stages must share uniform canvas dimensions")
+            XCTAssertFalse(seenTextures.contains(where: { $0 === tex }), "Stage \(expectedStage) must use its own distinct texture")
+            seenTextures.append(tex)
+        }
+
+        XCTAssertEqual(seenTextures.count, 6, "Stages 1..6 must each have a distinct texture")
+    }
+
+    // MARK: - Test 2: Place multiple crops next to each other without improper overlap
+
+    @MainActor
+    func test2AdjacentCropsCenterCleanlyAndSortFrontOverBack() throws {
+        let (catalog, clock, initialState) = try makeFixture()
+        var state = initialState
+        let scene = FarmScene(size: CGSize(width: 393, height: 852))
+        state.storage.items["seed_wheat"] = 10
+
+        for plotId in state.world.plots.keys {
+            _ = try GameEngine.apply(.plantCrop(plotId: plotId, cropId: "wheat"), to: &state, catalog: catalog, now: clock.now()).get()
+            _ = try GameEngine.apply(.waterPlot(plotId: plotId), to: &state, catalog: catalog, now: clock.now()).get()
+        }
+        clock.advance(by: 35)
+        GameEngine.tick(state: &state, catalog: catalog, now: clock.now())
+        scene.sync(state: state, catalog: catalog, now: clock.now())
+
+        let northPlot = try XCTUnwrap(state.world.plots.values.first { $0.coord == GridCoord(x: 14, y: 13) })
+        let southPlot = try XCTUnwrap(state.world.plots.values.first { $0.coord == GridCoord(x: 14, y: 14) })
+        let eastPlot = try XCTUnwrap(state.world.plots.values.first { $0.coord == GridCoord(x: 15, y: 13) })
+
+        let northCrop = try XCTUnwrap(scene.cropNodes[northPlot.id])
+        let southCrop = try XCTUnwrap(scene.cropNodes[southPlot.id])
+        let eastCrop = try XCTUnwrap(scene.cropNodes[eastPlot.id])
+        let southSoil = try XCTUnwrap(scene.plotNodes[southPlot.id])
+
+        // Centered cleanly within each plot's isometric world position
+        XCTAssertEqual(northCrop.position, scene.projection.gridToWorld(northPlot.coord))
+        XCTAssertEqual(southCrop.position, scene.projection.gridToWorld(southPlot.coord))
+        XCTAssertEqual(eastCrop.position, scene.projection.gridToWorld(eastPlot.coord))
+
+        // Front-south crop renders cleanly over back-north crop; standing crops render over flat soil beds
+        XCTAssertGreaterThan(southCrop.zPosition, northCrop.zPosition)
+        XCTAssertGreaterThan(northCrop.zPosition, southSoil.zPosition)
+        XCTAssertEqual(northCrop.activeCropSpriteCount, 1)
+        XCTAssertEqual(southCrop.activeCropSpriteCount, 1)
+    }
+
+    // MARK: - Test 3: Chickens & Cows multi-frame walking/pecking/eating/sleeping animations with uniform frames
+
+    @MainActor
+    func test3ChickenAndCowMultiFrameAnimationsUniformSizeAndGroundedFeet() throws {
+        let (catalog, _, _) = try makeFixture()
+        // Verify ALL 6 animals x ALL 8 animation states have multi-frame 192x192 textures!
+        for animal in catalog.animals {
+            for animState in AnimalAnimationState.allCases {
+                let frames = FarmArtCatalog.animalAnimationFrames(animalId: animal.id, state: animState)
+                XCTAssertEqual(
+                    frames.count,
+                    animState.frameCount,
+                    "Expected \(animState.frameCount) frames for \(animal.id)_\(animState.assetKey)"
+                )
+                for frame in frames {
+                    XCTAssertEqual(frame.size(), CGSize(width: 192, height: 192), "Frame mismatch on \(animal.id)_\(animState.assetKey)")
+                }
+            }
+        }
+
+        // Drive Chicken & Cow entities through walking, eating, sleeping & producing states
+        let chicken = AnimalEntityNode(animalInstanceId: UUID(), animalId: "chicken", initialPosition: .zero)
+        let cow = AnimalEntityNode(animalInstanceId: UUID(), animalId: "cow", initialPosition: CGPoint(x: 40, y: 0))
+
+        for animState in [AnimalAnimationState.walking, .eating, .drinking, .sleeping, .producing, .interacting, .idle] {
+            chicken.setAnimationState(animState)
+            cow.setAnimationState(animState)
+            XCTAssertEqual(chicken.animationState, animState)
+            XCTAssertEqual(cow.animationState, animState)
+            XCTAssertNotNil(chicken.currentTexture)
+            XCTAssertNotNil(cow.currentTexture)
+            XCTAssertEqual(chicken.bodySprite.anchorPoint, CGPoint(x: 0.5, y: 0.125))
+            XCTAssertEqual(cow.bodySprite.anchorPoint, CGPoint(x: 0.5, y: 0.125))
+        }
+    }
+
+    // MARK: - Test 4: Farmer depth sorting behind & in front of Buildings and Trees
+
+    @MainActor
+    func test4FarmerDepthSortingBehindAndInFrontOfBuildingsAndTrees() throws {
+        let (catalog, clock, state) = try makeFixture()
+        let scene = FarmScene(size: CGSize(width: 393, height: 852))
+        scene.sync(state: state, catalog: catalog, now: clock.now())
+
+        let farmhouse = try XCTUnwrap(scene.landmarkNodesByKey["farmhouse"])
+        let northTree = try XCTUnwrap(scene.landmarkNodesByKey["tree_n"])
+
+        // 1. Place Farmer north (behind) the Farmhouse -> strictly behind Farmhouse zPosition
+        scene.setFarmerWorldPosition(CGPoint(x: farmhouse.position.x, y: farmhouse.position.y + 80))
+        XCTAssertLessThan(scene.farmerNode.zPosition, farmhouse.zPosition, "Farmer north of farmhouse must render BEHIND it")
+
+        // 2. Move Farmer south (in front) of the Farmhouse -> strictly in front of Farmhouse zPosition
+        scene.setFarmerWorldPosition(CGPoint(x: farmhouse.position.x, y: farmhouse.position.y - 90))
+        XCTAssertGreaterThan(scene.farmerNode.zPosition, farmhouse.zPosition, "Farmer south of farmhouse must render IN FRONT of it")
+
+        // 3. Walk Farmer smoothly behind then in front of North Tree via simulation updates
+        scene.setFarmerWorldPosition(CGPoint(x: northTree.position.x, y: northTree.position.y + 60))
+        XCTAssertLessThan(scene.farmerNode.zPosition, northTree.zPosition)
+
+        scene.farmerNode.walkTo(CGPoint(x: northTree.position.x, y: northTree.position.y - 60))
+        for _ in 0..<120 {
+            scene.stepSimulation(deltaTime: 1.0 / 60.0)
+        }
+        XCTAssertGreaterThan(scene.farmerNode.zPosition, northTree.zPosition, "Farmer walking south of tree must dynamically move in front")
+    }
+
+    // MARK: - Test 5: Farmer watering & harvesting animations synchronized with gameplay events
+
+    @MainActor
+    func test5FarmerWateringAndHarvestingSynchronizedWithGameplay() throws {
+        let (catalog, clock, initialState) = try makeFixture()
+        var state = initialState
+        // Verify all 7 Farmer animation states load uniform 192x192 multi-frame textures
+        for fState in FarmerAnimationState.allCases {
+            let frames = FarmArtCatalog.farmerAnimationFrames(state: fState)
+            XCTAssertEqual(frames.count, fState.frameCount)
+            for frame in frames {
+                XCTAssertEqual(frame.size(), CGSize(width: 192, height: 192))
+            }
+        }
+
+        let scene = FarmScene(size: CGSize(width: 393, height: 852))
+        scene.sync(state: state, catalog: catalog, now: clock.now())
+
+        let plotId = try XCTUnwrap(state.world.plots.keys.first)
+        let plotCoord = try XCTUnwrap(state.world.plots[plotId]?.coord)
+        let plotPoint = scene.projection.gridToWorld(plotCoord)
+
+        // Position farmer near the plot and plant Wheat
+        scene.setFarmerWorldPosition(CGPoint(x: plotPoint.x - 50, y: plotPoint.y))
+        _ = try GameEngine.apply(.plantCrop(plotId: plotId, cropId: "wheat"), to: &state, catalog: catalog, now: clock.now()).get()
+
+        // Water the plot -> verify Farmer walks to plot, faces crop, enters .watering state!
+        let waterOutcome = try GameEngine.apply(.waterPlot(plotId: plotId), to: &state, catalog: catalog, now: clock.now()).get()
+        scene.sync(state: state, catalog: catalog, now: clock.now())
+        scene.playEffects(for: waterOutcome.events, state: state, catalog: catalog)
+
+        var sawWatering = false
+        for _ in 0..<60 {
+            scene.stepSimulation(deltaTime: 1.0 / 60.0)
+            if scene.farmerNode.animationState == .watering {
+                sawWatering = true
+                XCTAssertTrue(scene.farmerNode.facingRight, "Farmer standing left of plot must face right toward crop")
+                break
+            }
+        }
+        XCTAssertTrue(sawWatering, "Farmer must enter .watering animation when watering a crop")
+
+        // Advance time until Wheat is mature, let farmer finish watering, then harvest!
+        for _ in 0..<45 { scene.stepSimulation(deltaTime: 1.0 / 60.0) }
+        clock.advance(by: 35)
+        let harvestOutcome = try GameEngine.apply(.harvestPlot(plotId: plotId), to: &state, catalog: catalog, now: clock.now()).get()
+        scene.sync(state: state, catalog: catalog, now: clock.now())
+        scene.playEffects(for: harvestOutcome.events, state: state, catalog: catalog)
+
+        var sawHarvesting = false
+        for _ in 0..<60 {
+            scene.stepSimulation(deltaTime: 1.0 / 60.0)
+            if scene.farmerNode.animationState == .harvesting {
+                sawHarvesting = true
+                break
+            }
+        }
+        XCTAssertTrue(sawHarvesting, "Farmer must enter .harvesting animation when harvesting a crop")
+        XCTAssertEqual(scene.cropNodes[plotId]?.growthStage, .emptySoil)
+        XCTAssertEqual(scene.cropNodes[plotId]?.activeCropSpriteCount, 0)
+        XCTAssertEqual(state.storage.quantity(of: "crop_wheat"), 2)
+    }
+
+    // MARK: - Test 6: 18 simultaneous autonomous animals across all 6 pens with smooth performance
+
+    @MainActor
+    func test6EighteenSimultaneousAnimalsAutonomousBehaviorAndPerformance() throws {
+        let (catalog, clock, initialState) = try makeFixture()
+        var state = initialState
+        state.player.level = 25
+        state.player.coins = 200_000
+        for zone in catalog.world.landZones {
+            _ = try GameEngine.apply(.unlockLandZone(zoneId: zone.id), to: &state, catalog: catalog, now: clock.now()).get()
+        }
+
+        // Build all 6 species pens and adopt 3 animals per pen (= 18 simultaneous animals!)
+        let penOrigins: [GridCoord] = [
+            GridCoord(x: 18, y: 12), GridCoord(x: 23, y: 11), GridCoord(x: 23, y: 16),
+            GridCoord(x: 11, y: 23), GridCoord(x: 16, y: 23), GridCoord(x: 3, y: 12)
+        ]
+        for (idx, animal) in catalog.animals.enumerated() {
+            _ = try GameEngine.apply(.buildAnimalPen(animalId: animal.id, origin: penOrigins[idx]), to: &state, catalog: catalog, now: clock.now()).get()
+            let penId = try XCTUnwrap(state.world.pens.values.first { $0.animalId == animal.id }?.id)
+            _ = try GameEngine.apply(.upgradeAnimalPen(penId: penId), to: &state, catalog: catalog, now: clock.now()).get()
+            for _ in 0..<3 {
+                _ = try GameEngine.apply(.buyAnimal(penId: penId), to: &state, catalog: catalog, now: clock.now()).get()
+            }
+            state.storage.items[animal.feedItemId] = 4
+            _ = try GameEngine.apply(.feedAllHungryAnimals(penId: penId), to: &state, catalog: catalog, now: clock.now()).get()
+        }
+
+        let scene = FarmScene(size: CGSize(width: 393, height: 852))
+        scene.sync(state: state, catalog: catalog, now: clock.now())
+
+        let totalAnimals = scene.penNodes.values.reduce(0) { $0 + $1.animalNodes.count }
+        XCTAssertEqual(totalAnimals, 18)
+
+        let startPositions = scene.penNodes.values.flatMap { $0.animalNodes.values }.map { ($0.animalInstanceId, $0.position) }
+        let startById = Dictionary(uniqueKeysWithValues: startPositions)
+
+        // Simulate 180 frames (3 full seconds of 60 FPS autonomous AI + separation + depth sorting!)
+        let t0 = CFAbsoluteTimeGetCurrent()
+        for _ in 0..<180 {
+            scene.stepSimulation(deltaTime: 1.0 / 60.0)
+        }
+        let elapsed = CFAbsoluteTimeGetCurrent() - t0
+        XCTAssertLessThan(elapsed, 0.75, "180 frames of 18 animals + Farmer took \(elapsed)s")
+
+        // Verify animals actually moved autonomously instead of freezing in place
+        let movedCount = scene.penNodes.values
+            .flatMap { $0.animalNodes.values }
+            .filter { entity in
+                guard let start = startById[entity.animalInstanceId] else { return false }
+                return hypot(entity.position.x - start.x, entity.position.y - start.y) > 2.0
+            }
+            .count
+        XCTAssertGreaterThan(movedCount, 4, "Autonomous animals should naturally wander inside their pens")
+    }
+}
