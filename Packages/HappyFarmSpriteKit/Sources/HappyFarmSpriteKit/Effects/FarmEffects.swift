@@ -7,24 +7,43 @@ public enum FarmEffects {
     public static func spawnPlantPuff(in parent: SKNode, at position: CGPoint) {
         for index in 0..<5 {
             let angle = CGFloat(index) * (.pi * 2.0 / 5.0)
-            let puff = CozyArtworkFactory.makeSprite(named: "fx_puff", targetWidth: 18)
+            let spriteName = (index % 2 == 0) ? "fx_puff" : "fx_leaf_fresh"
+            let puff = CozyArtworkFactory.makeSprite(named: spriteName, targetWidth: index % 2 == 0 ? 18 : 13)
             puff.position = position
             puff.zPosition = 95_000
-            puff.alpha = 0.85
+            puff.alpha = 0.88
             parent.addChild(puff)
 
             let dx = cos(angle) * 24
-            let dy = sin(angle) * 14 + 10
+            let dy = sin(angle) * 14 + 12
             let action = SKAction.group([
-                SKAction.moveBy(x: dx, y: dy, duration: 0.42),
-                SKAction.scale(to: 1.45, duration: 0.42),
-                SKAction.fadeOut(withDuration: 0.42)
+                SKAction.moveBy(x: dx, y: dy, duration: 0.44),
+                SKAction.rotate(byAngle: index % 2 == 0 ? 0.3 : -0.9, duration: 0.44),
+                SKAction.scale(to: 1.35, duration: 0.44),
+                SKAction.fadeOut(withDuration: 0.44)
             ])
             puff.run(SKAction.sequence([action, .removeFromParent()]))
         }
     }
 
     public static func spawnWaterSplash(in parent: SKNode, at position: CGPoint) {
+        // Subtle expanding shimmering water ring on the soil
+        let ring = CozyArtworkFactory.makeSprite(named: "fx_sunbeam_soft", targetWidth: 30)
+        ring.color = SKColor(happyFarmHex: "#8ED8FF")
+        ring.colorBlendFactor = 0.7
+        ring.position = CGPoint(x: position.x, y: position.y - 4)
+        ring.yScale = 0.5
+        ring.alpha = 0.65
+        ring.zPosition = 94_800
+        parent.addChild(ring)
+        ring.run(SKAction.sequence([
+            SKAction.group([
+                SKAction.scaleX(to: 2.2, y: 1.1, duration: 0.46),
+                SKAction.fadeOut(withDuration: 0.46)
+            ]),
+            .removeFromParent()
+        ]))
+
         for index in 0..<6 {
             let angle = CGFloat(index) * (.pi * 2.0 / 6.0) + 0.25
             let droplet = CozyArtworkFactory.makeSprite(named: "fx_droplet", targetWidth: 14)
@@ -33,11 +52,15 @@ public enum FarmEffects {
             droplet.zRotation = -angle * 0.25
             parent.addChild(droplet)
 
-            let dx = cos(angle) * 26
-            let dy = sin(angle) * 16 + 16
+            let dx = cos(angle) * 28
+            let dy = sin(angle) * 16 + 18
+            let rise = SKAction.moveBy(x: dx * 0.6, y: dy, duration: 0.22)
+            rise.timingMode = .easeOut
+            let drop = SKAction.moveBy(x: dx * 0.4, y: -14, duration: 0.24)
+            drop.timingMode = .easeIn
             let splash = SKAction.group([
-                SKAction.moveBy(x: dx, y: dy, duration: 0.45),
-                SKAction.fadeOut(withDuration: 0.45)
+                SKAction.sequence([rise, drop]),
+                SKAction.fadeOut(withDuration: 0.46)
             ])
             droplet.run(SKAction.sequence([splash, .removeFromParent()]))
         }
@@ -47,26 +70,84 @@ public enum FarmEffects {
         in parent: SKNode,
         at position: CGPoint,
         accentHex: String,
-        floatingText: String
+        floatingText: String,
+        itemSpriteName: String? = nil
     ) {
         _ = accentHex
+        // Launch 2 joyful harvested item icons arcing outward when provided!
+        if let itemSpriteName {
+            for idx in 0..<2 {
+                let side: CGFloat = (idx == 0) ? -1.0 : 1.0
+                let icon = CozyArtworkFactory.makeSprite(named: itemSpriteName, targetWidth: 28)
+                icon.position = CGPoint(x: position.x + side * 6, y: position.y + 14)
+                icon.zPosition = 96_800
+                icon.setScale(0.6)
+                parent.addChild(icon)
+
+                let arcUp = SKAction.moveBy(x: side * 22, y: 42, duration: 0.28)
+                arcUp.timingMode = .easeOut
+                let settle = SKAction.moveBy(x: side * 12, y: 12, duration: 0.34)
+                settle.timingMode = .easeIn
+                let seq = SKAction.sequence([
+                    SKAction.wait(forDuration: Double(idx) * 0.06),
+                    SKAction.group([
+                        SKAction.scale(to: 1.08, duration: 0.22),
+                        SKAction.sequence([arcUp, settle]),
+                        SKAction.sequence([SKAction.wait(forDuration: 0.28), SKAction.fadeOut(withDuration: 0.34)])
+                    ]),
+                    .removeFromParent()
+                ])
+                icon.run(seq)
+            }
+        }
+
         for index in 0..<7 {
             let angle = CGFloat(index) * (.pi * 2.0 / 7.0)
-            let spark = CozyArtworkFactory.makeSprite(named: "fx_sparkle", targetWidth: 18)
+            let spriteName = (index % 3 == 0) ? "fx_leaf_fresh" : "fx_sparkle"
+            let spark = CozyArtworkFactory.makeSprite(named: spriteName, targetWidth: index % 3 == 0 ? 15 : 18)
             spark.position = CGPoint(x: position.x, y: position.y + 12)
             spark.zPosition = 96_000
             parent.addChild(spark)
 
             let burst = SKAction.group([
-                SKAction.moveBy(x: cos(angle) * 34, y: sin(angle) * 22 + 20, duration: 0.52),
-                SKAction.rotate(byAngle: .pi * 0.6, duration: 0.52),
-                SKAction.scale(to: 0.35, duration: 0.52),
-                SKAction.fadeOut(withDuration: 0.52)
+                SKAction.moveBy(x: cos(angle) * 36, y: sin(angle) * 22 + 22, duration: 0.54),
+                SKAction.rotate(byAngle: .pi * 0.7, duration: 0.54),
+                SKAction.scale(to: 0.35, duration: 0.54),
+                SKAction.fadeOut(withDuration: 0.54)
             ])
             spark.run(SKAction.sequence([burst, .removeFromParent()]))
         }
 
         spawnFloatingBanner(in: parent, at: CGPoint(x: position.x, y: position.y + 24), text: floatingText, colorHex: "#FFF8E7")
+    }
+
+    /// Lush celebration fountain for Level-Up milestones using petals, sparkles, and golden coins.
+    public static func spawnLevelUpCelebration(in parent: SKNode, at position: CGPoint, level: Int) {
+        let confettiNames = ["fx_sparkle", "fx_petal_pink", "ui_coin", "fx_leaf_fresh"]
+        for index in 0..<14 {
+            let angle = CGFloat(index) * (.pi * 2.0 / 14.0)
+            let name = confettiNames[index % confettiNames.count]
+            let node = CozyArtworkFactory.makeSprite(named: name, targetWidth: name == "ui_coin" ? 22 : 18)
+            node.position = CGPoint(x: position.x, y: position.y + 10)
+            node.zPosition = 97_600
+            parent.addChild(node)
+
+            let radius: CGFloat = 58 + CGFloat(index % 3) * 18
+            let move = SKAction.moveBy(x: cos(angle) * radius, y: sin(angle) * radius * 0.75 + 48, duration: 0.85)
+            move.timingMode = .easeOut
+            let celebration = SKAction.sequence([
+                SKAction.wait(forDuration: Double(index % 4) * 0.04),
+                SKAction.group([
+                    move,
+                    SKAction.rotate(byAngle: (index % 2 == 0 ? 1 : -1) * .pi, duration: 0.85),
+                    SKAction.sequence([SKAction.wait(forDuration: 0.45), SKAction.fadeOut(withDuration: 0.40)])
+                ]),
+                .removeFromParent()
+            ])
+            node.run(celebration)
+        }
+
+        spawnFloatingBanner(in: parent, at: CGPoint(x: position.x, y: position.y + 26), text: "LEVEL \(level)!", colorHex: "#FFE156")
     }
 
     /// Animated coins fountain when selling farm products (Section 5 animation requirement).

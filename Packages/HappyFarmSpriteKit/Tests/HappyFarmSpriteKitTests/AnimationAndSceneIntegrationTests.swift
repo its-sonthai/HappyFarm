@@ -297,4 +297,60 @@ final class AnimationAndSceneIntegrationTests: XCTestCase {
             .count
         XCTAssertGreaterThan(movedCount, 4, "Autonomous animals should naturally wander inside their pens")
     }
+
+    // MARK: - Polish & Juice: Day-Evening Atmosphere, Weather, Butterflies, Songbirds & Fireflies
+
+    @MainActor
+    func testPolishAtmosphereWildlifeSpritesAndTransitions() throws {
+        // 1. Verify all multi-frame wildlife sprites & atmosphere FX load with uniform dimensions
+        for variant in ["gold", "sky"] {
+            let bFrames = FarmArtCatalog.butterflyAnimationFrames(variant: variant)
+            XCTAssertEqual(bFrames.count, 4, "Ping-pong butterfly flap cycle must have 4 frames")
+            for frame in bFrames {
+                XCTAssertEqual(frame.size(), CGSize(width: 64, height: 64))
+            }
+        }
+        let birdFrames = FarmArtCatalog.songbirdAnimationFrames()
+        XCTAssertEqual(birdFrames.count, 4)
+        for frame in birdFrames {
+            XCTAssertEqual(frame.size(), CGSize(width: 96, height: 96))
+        }
+        for name in ["fx_petal_pink", "fx_leaf_fresh", "fx_firefly_glow", "fx_raindrop", "fx_sunbeam_soft", "fx_lantern_glow", "ui_time_sun", "ui_time_sunset"] {
+            XCTAssertNotNil(FarmArtCatalog.texture(named: name), "Missing polish sprite \(name)")
+        }
+
+        // 2. Verify FarmTimeOfDay clock mapping across the 24-hour cycle
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0)!
+        func dateAt(hour: Int) -> Date {
+            utc.date(from: DateComponents(year: 2026, month: 6, day: 15, hour: hour, minute: 30))!
+        }
+        XCTAssertEqual(FarmTimeOfDay.from(date: dateAt(hour: 8), calendar: utc), .morning)
+        XCTAssertEqual(FarmTimeOfDay.from(date: dateAt(hour: 13), calendar: utc), .afternoon)
+        XCTAssertEqual(FarmTimeOfDay.from(date: dateAt(hour: 18), calendar: utc), .goldenHour)
+        XCTAssertEqual(FarmTimeOfDay.from(date: dateAt(hour: 22), calendar: utc), .twilight)
+
+        // 3. Drive FarmScene through Sunny Morning -> Cozy Twilight -> Sunshower
+        let (catalog, clock, state) = try makeFixture()
+        let scene = FarmScene(size: CGSize(width: 393, height: 852))
+        scene.sync(state: state, catalog: catalog, now: clock.now())
+
+        XCTAssertEqual(scene.wildlife.butterflyCount, 4)
+        XCTAssertEqual(scene.wildlife.songbirdCount, 2)
+        XCTAssertEqual(scene.wildlife.fireflyCount, 8)
+
+        // Sunny Morning: butterflies flutter, lanterns & fireflies stay off
+        scene.setAtmosphere(timeOfDay: .morning, weather: .sunny, autoSync: false)
+        for _ in 0..<120 { scene.stepSimulation(deltaTime: 1.0 / 60.0) }
+        XCTAssertGreaterThan(scene.wildlife.activeButterfliesVisible, 0)
+        XCTAssertEqual(scene.wildlife.activeFirefliesVisible, 0)
+        XCTAssertLessThan(scene.atmosphere.currentLanternGlowAlpha, 0.05)
+
+        // Cozy Twilight + Blossom Breeze: lanterns & fireflies illuminate warmly, butterflies rest
+        scene.setAtmosphere(timeOfDay: .twilight, weather: .blossomBreeze, autoSync: false)
+        for _ in 0..<150 { scene.stepSimulation(deltaTime: 1.0 / 60.0) }
+        XCTAssertGreaterThan(scene.atmosphere.currentLanternGlowAlpha, 0.75)
+        XCTAssertGreaterThan(scene.wildlife.activeFirefliesVisible, 0)
+        XCTAssertEqual(scene.wildlife.activeButterfliesVisible, 0)
+    }
 }

@@ -563,7 +563,16 @@ public final class GameStore {
             case .itemSold, .orderDelivered, .mainQuestClaimed, .dailyMissionClaimed, .dailyBonusClaimed, .dailyRewardClaimed, .purchaseGranted, .rewardedAdClaimed:
                 CozyHaptics.success()
                 playedSound = .coin
-            case .recipeEnqueued, .animalFed, .penBuilt, .productionBuildingBuilt, .decorationPlaced, .zoneUnlocked, .storageUpgraded:
+            case .animalFed:
+                CozyHaptics.success()
+                playedSound = playedSound ?? .animalHappy
+            case .penBuilt, .productionBuildingBuilt, .decorationPlaced, .storageUpgraded:
+                CozyHaptics.success()
+                playedSound = playedSound ?? .buildThud
+            case .zoneUnlocked:
+                CozyHaptics.success()
+                playedSound = .unlockFanfare
+            case .recipeEnqueued:
                 CozyHaptics.success()
                 playedSound = playedSound ?? .craft
             case .leveledUp(let newLevel, let coins, let gems, let plots):

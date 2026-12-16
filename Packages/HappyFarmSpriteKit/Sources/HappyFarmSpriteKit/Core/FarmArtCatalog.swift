@@ -263,6 +263,28 @@ public enum FarmArtCatalog {
         return resolved
     }
 
+    public static func butterflyAnimationFrames(variant: String) -> [SKTexture] {
+        let cacheKey = "fx_butterfly_\(variant)"
+        if let cached = frameSequenceCache[cacheKey] {
+            return cached
+        }
+        // Ping-pong flap cycle: wide -> mid -> tucked -> mid
+        let raw = (0..<3).compactMap { texture(named: "\(cacheKey)_f\($0)") }
+        let cycle: [SKTexture] = raw.count == 3 ? [raw[0], raw[1], raw[2], raw[1]] : raw
+        frameSequenceCache[cacheKey] = cycle
+        return cycle
+    }
+
+    public static func songbirdAnimationFrames() -> [SKTexture] {
+        let cacheKey = "fx_songbird"
+        if let cached = frameSequenceCache[cacheKey] {
+            return cached
+        }
+        let frames = (0..<4).compactMap { texture(named: "\(cacheKey)_f\($0)") }
+        frameSequenceCache[cacheKey] = frames
+        return frames
+    }
+
     /// True if animal master frames naturally face right (+X).
     public static func animalNaturallyFacesRight(animalId: String) -> Bool {
         animalId == "chicken" || animalId == "sheep"

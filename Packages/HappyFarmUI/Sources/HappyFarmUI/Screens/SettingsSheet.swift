@@ -12,8 +12,15 @@ public struct SettingsSheet: View {
     public let onRestorePurchases: () -> Void
     public let onResetFarm: () -> Void
     public let onClose: () -> Void
+    public let currentTimeOfDay: FarmTimeOfDay
+    public let currentWeather: FarmWeather
+    public let isAutoAtmosphere: Bool
+    public let onSetAtmosphere: ((FarmTimeOfDay, FarmWeather, Bool) -> Void)?
 
     @State private var draftFarmName: String
+    @State private var selectedTimeOfDay: FarmTimeOfDay
+    @State private var selectedWeather: FarmWeather
+    @State private var autoAtmosphere: Bool
     @State private var showResetConfirmation = false
 
     public init(
@@ -25,7 +32,11 @@ public struct SettingsSheet: View {
         onSaveNow: @escaping () -> Void,
         onRestorePurchases: @escaping () -> Void = {},
         onResetFarm: @escaping () -> Void,
-        onClose: @escaping () -> Void
+        onClose: @escaping () -> Void,
+        currentTimeOfDay: FarmTimeOfDay = .afternoon,
+        currentWeather: FarmWeather = .sunny,
+        isAutoAtmosphere: Bool = true,
+        onSetAtmosphere: ((FarmTimeOfDay, FarmWeather, Bool) -> Void)? = nil
     ) {
         self.state = state
         self.catalog = catalog
@@ -36,7 +47,14 @@ public struct SettingsSheet: View {
         self.onRestorePurchases = onRestorePurchases
         self.onResetFarm = onResetFarm
         self.onClose = onClose
+        self.currentTimeOfDay = currentTimeOfDay
+        self.currentWeather = currentWeather
+        self.isAutoAtmosphere = isAutoAtmosphere
+        self.onSetAtmosphere = onSetAtmosphere
         self._draftFarmName = State(initialValue: state.player.farmName)
+        self._selectedTimeOfDay = State(initialValue: currentTimeOfDay)
+        self._selectedWeather = State(initialValue: currentWeather)
+        self._autoAtmosphere = State(initialValue: isAutoAtmosphere)
     }
 
     private var language: AppLanguage { state.player.language }
@@ -54,6 +72,9 @@ public struct SettingsSheet: View {
                 VStack(spacing: 14) {
                     farmProfileCard
                     languageCard
+                    if onSetAtmosphere != nil {
+                        atmosphereCard
+                    }
                     audioAndHapticsCard
                     saveAndDangerCard
                 }
@@ -148,6 +169,73 @@ public struct SettingsSheet: View {
             Picker("Language", selection: binding) {
                 Text("Tiếng Việt").tag(AppLanguage.vi)
                 Text("English").tag(AppLanguage.en)
+            }
+            .pickerStyle(.segmented)
+        }
+        .padding(14)
+        .background(Color(hex: "#FFFBF0"))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color(hex: "#D4B180"), lineWidth: 1.8))
+    }
+
+    private var atmosphereCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                FarmArtImage(name: selectedTimeOfDay.iconSpriteName, size: 26)
+                Text(language == .vi ? "Bầu Không Khí & Thời Tiết" : "Atmosphere & Weather")
+                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .foregroundStyle(CozyTheme.espressoOutline)
+                Spacer()
+            }
+
+            Toggle(
+                language == .vi ? "Tự động theo giờ thực tế" : "Auto-sync real clock",
+                isOn: Binding(
+                    get: { autoAtmosphere },
+                    set: { newAuto in
+                        autoAtmosphere = newAuto
+                        let time = newAuto ? FarmTimeOfDay.from(date: Date()) : selectedTimeOfDay
+                        selectedTimeOfDay = time
+                        onSetAtmosphere?(time, selectedWeather, newAuto)
+                        CozyAudioService.shared.play(.atmosphereShift)
+                    }
+                )
+            )
+            .font(.system(size: 13, weight: .bold, design: .rounded))
+            .tint(Color(hex: "#73B834"))
+
+            Picker(
+                language == .vi ? "Ánh sáng" : "Lighting",
+                selection: Binding(
+                    get: { selectedTimeOfDay },
+                    set: { nextTime in
+                        autoAtmosphere = false
+                        selectedTimeOfDay = nextTime
+                        onSetAtmosphere?(nextTime, selectedWeather, false)
+                        CozyAudioService.shared.play(.atmosphereShift)
+                    }
+                )
+            ) {
+                ForEach(FarmTimeOfDay.allCases, id: \.self) { tod in
+                    Text(tod.localizedTitle(language: language)).tag(tod)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            Picker(
+                language == .vi ? "Thời tiết" : "Weather",
+                selection: Binding(
+                    get: { selectedWeather },
+                    set: { nextWeather in
+                        selectedWeather = nextWeather
+                        onSetAtmosphere?(selectedTimeOfDay, nextWeather, autoAtmosphere)
+                        CozyAudioService.shared.play(.atmosphereShift)
+                    }
+                )
+            ) {
+                ForEach(FarmWeather.allCases, id: \.self) { w in
+                    Text(w.localizedTitle(language: language)).tag(w)
+                }
             }
             .pickerStyle(.segmented)
         }

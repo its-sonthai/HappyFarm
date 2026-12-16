@@ -549,7 +549,13 @@ public struct MainFarmView: View {
                 onSaveNow: onSaveNow,
                 onRestorePurchases: onRestorePurchases,
                 onResetFarm: onResetFarm,
-                onClose: { showSettings = false }
+                onClose: { showSettings = false },
+                currentTimeOfDay: scene.atmosphere.timeOfDay,
+                currentWeather: scene.atmosphere.weather,
+                isAutoAtmosphere: scene.atmosphere.autoSyncClock,
+                onSetAtmosphere: { timeOfDay, weather, autoSync in
+                    scene.setAtmosphere(timeOfDay: timeOfDay, weather: weather, autoSync: autoSync)
+                }
             )
             .presentationDetents([.medium, .large])
         }

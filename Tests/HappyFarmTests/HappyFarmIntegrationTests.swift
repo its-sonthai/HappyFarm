@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import HappyFarmCore
 import HappyFarmMonetization
@@ -472,5 +473,37 @@ final class HappyFarmIntegrationTests: XCTestCase {
         XCTAssertEqual(reopenedDone.scene.cropNodes[plotB]?.growthStage, .readyForHarvest)
         XCTAssertEqual(reopenedDone.state.world.buildings[millId]?.completedOutputs.count, 2)
         XCTAssertTrue(reopenedDone.state.world.buildings[millId]?.queue.isEmpty ?? false)
+    }
+
+    @MainActor
+    func testPolishProceduralAudioSynthesizesAllEffectsAndPastoralLoopClipFree() throws {
+        let audio = CozyAudioService.shared
+
+        for effect in CozySoundEffect.allCases {
+            let buffer = try XCTUnwrap(
+                audio.synthesizeEffectBuffer(for: effect),
+                "Failed to synthesize SFX buffer for \(effect)"
+            )
+            XCTAssertGreaterThan(buffer.frameLength, 0)
+            let channel = try XCTUnwrap(buffer.floatChannelData?[0])
+            var maxAbs: Float = 0
+            for idx in 0..<Int(buffer.frameLength) {
+                let mag = abs(channel[idx])
+                if mag > maxAbs { maxAbs = mag }
+            }
+            XCTAssertGreaterThan(maxAbs, 0.05, "SFX \(effect) must produce audible waveform")
+            XCTAssertLessThanOrEqual(maxAbs, 1.0, "SFX \(effect) must never clip")
+        }
+
+        let bgm = try XCTUnwrap(audio.synthesizePastoralBGMBuffer())
+        XCTAssertEqual(bgm.frameLength, 16 * 44_100)
+        let bgmChannel = try XCTUnwrap(bgm.floatChannelData?[0])
+        var bgmPeak: Float = 0
+        for idx in stride(from: 0, to: Int(bgm.frameLength), by: 16) {
+            let mag = abs(bgmChannel[idx])
+            if mag > bgmPeak { bgmPeak = mag }
+        }
+        XCTAssertGreaterThan(bgmPeak, 0.05)
+        XCTAssertLessThanOrEqual(bgmPeak, 1.0)
     }
 }

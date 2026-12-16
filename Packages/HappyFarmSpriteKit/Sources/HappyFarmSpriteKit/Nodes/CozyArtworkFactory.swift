@@ -300,24 +300,23 @@ enum CozyArtworkFactory {
         return root
     }
 
+    static func makeLanternGlow(width: CGFloat = 110, offset: CGPoint = .zero) -> SKSpriteNode {
+        let glow = makeSprite(named: "fx_lantern_glow", targetWidth: width)
+        glow.blendMode = .add
+        glow.position = offset
+        glow.alpha = 0
+        glow.zPosition = 20
+        return glow
+    }
+
     static func makeGoldenHourOverlay(size: CGSize) -> SKNode {
         let overlay = SKNode()
         overlay.zPosition = 90_000
-
-        let bloom = SKShapeNode(circleOfRadius: max(size.width, size.height) * 0.72)
-        bloom.fillColor = SKColor(happyFarmHex: "#FFE29A", alpha: 0.14)
-        bloom.strokeColor = .clear
-        bloom.blendMode = .add
-        bloom.position = CGPoint(x: -size.width * 0.42, y: size.height * 0.42)
-        overlay.addChild(bloom)
-
-        let innerSun = SKShapeNode(circleOfRadius: max(size.width, size.height) * 0.38)
-        innerSun.fillColor = SKColor(happyFarmHex: "#FFF0C2", alpha: 0.12)
-        innerSun.strokeColor = .clear
-        innerSun.blendMode = .add
-        innerSun.position = CGPoint(x: -size.width * 0.45, y: size.height * 0.46)
-        overlay.addChild(innerSun)
-
+        let sunbeam = makeSprite(named: "fx_sunbeam_soft", targetWidth: max(size.width, size.height) * 0.85)
+        sunbeam.blendMode = .add
+        sunbeam.alpha = 0.28
+        sunbeam.position = CGPoint(x: -size.width * 0.35, y: size.height * 0.38)
+        overlay.addChild(sunbeam)
         return overlay
     }
 }

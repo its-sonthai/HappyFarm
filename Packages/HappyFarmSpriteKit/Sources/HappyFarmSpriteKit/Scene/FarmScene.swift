@@ -22,7 +22,8 @@ public final class FarmScene: SKScene {
     private let foregroundLayer = SKNode()
     private let fxLayer = SKNode()
     private let cameraNode = SKCameraNode()
-    private var atmosphereOverlay: SKNode?
+    public let atmosphere: FarmAtmosphereController
+    public let wildlife = AmbientWildlifeController()
 
     // Persistent scene entities (never destroyed unnecessarily on state ticks)
     public private(set) var plotNodes: [UUID: PlotNode] = [:]
@@ -60,6 +61,7 @@ public final class FarmScene: SKScene {
     public override init(size: CGSize) {
         let initialFarmerPoint = IsometricProjection(tileWidth: 96, tileHeight: 48).gridToWorld(GridCoord(x: 13, y: 14))
         self.farmerNode = FarmerEntityNode(initialPosition: initialFarmerPoint)
+        self.atmosphere = FarmAtmosphereController()
 
         super.init(size: size)
         self.scaleMode = .resizeFill
@@ -86,10 +88,7 @@ public final class FarmScene: SKScene {
 
         camera = cameraNode
         addChild(cameraNode)
-
-        let overlay = CozyArtworkFactory.makeGoldenHourOverlay(size: CGSize(width: 900, height: 1200))
-        cameraNode.addChild(overlay)
-        atmosphereOverlay = overlay
+        cameraNode.addChild(atmosphere.cameraOverlayNode)
     }
 
     @available(*, unavailable)
@@ -127,6 +126,29 @@ public final class FarmScene: SKScene {
         for companion in dynamicCompanionNodes {
             companion.zPosition = projection.ySortedZPosition(worldY: companion.position.y, tieBreaker: 1.5)
         }
+
+        // 4. Advance day-evening lighting, building lantern glow, weather particles & ambient wildlife
+        atmosphere.update(deltaTime: dt)
+        wildlife.update(
+            deltaTime: dt,
+            timeOfDay: atmosphere.timeOfDay,
+            weather: atmosphere.weather,
+            fireflyVisibility: atmosphere.fireflyVisibility
+        )
+    }
+
+    public func setAtmosphere(timeOfDay: FarmTimeOfDay, weather: FarmWeather, autoSync: Bool = false) {
+        atmosphere.setAtmosphere(timeOfDay: timeOfDay, weather: weather, autoSync: autoSync)
+    }
+
+    public func pulseCameraCelebration() {
+        let currentScale = cameraNode.xScale
+        let targetIn = max(minCameraScale, currentScale * 0.965)
+        let zoomIn = SKAction.scale(to: targetIn, duration: 0.16)
+        zoomIn.timingMode = .easeOut
+        let zoomBack = SKAction.scale(to: currentScale, duration: 0.28)
+        zoomBack.timingMode = .easeInEaseOut
+        cameraNode.run(SKAction.sequence([zoomIn, zoomBack]), withKey: "celebrationPulse")
     }
 
     /// Moves the Farmer to an exact world coordinate immediately and updates depth sorting (used for testing & camera sync).
@@ -157,6 +179,7 @@ public final class FarmScene: SKScene {
         syncProductionBuildings(state: state, catalog: catalog, now: now)
         syncDecorations(state: state, catalog: catalog)
         rebuildObstacleList(state: state, catalog: catalog)
+        atmosphere.syncClockIfEnabled(now: now)
 
         if activeTool.isPlacementTool {
             let signature = placementSignature(for: state)
@@ -492,13 +515,15 @@ public final class FarmScene: SKScene {
                 if let plot = state.world.plots[plotId] {
                     let pt = projection.gridToWorld(plot.coord)
                     let accent = catalog.crop(id: cropId)?.accentColorHex ?? "#F6AE2D"
+                    let spriteName = FarmArtCatalog.cropSpriteName(cropId: cropId)
                     farmerNode.performAction(.harvesting, targetPosition: pt, duration: 0.54) { [weak self] in
                         guard let self else { return }
                         FarmEffects.spawnHarvestBurst(
                             in: self.fxLayer,
                             at: pt,
                             accentHex: accent,
-                            floatingText: "+\(quantity)  +\(xpGained) XP"
+                            floatingText: "+\(quantity)  +\(xpGained) XP",
+                            itemSpriteName: spriteName
                         )
                     }
                 }
@@ -516,9 +541,10 @@ public final class FarmScene: SKScene {
                         FarmEffects.spawnHeartsBurst(in: self.fxLayer, at: center)
                     }
                 }
-            case .animalProductCollected(let penId, _, let quantity, let xpGained):
+            case .animalProductCollected(let penId, let itemId, let quantity, let xpGained):
                 if let pen = state.world.pens[penId], let def = catalog.animal(id: pen.animalId) {
                     let center = worldCenter(for: GridRect(origin: pen.origin, size: def.penFootprint))
+                    let spriteName = catalog.item(id: itemId).map { FarmArtCatalog.itemSpriteName(for: $0) }
                     penNodes[penId]?.triggerAllAnimalsInteraction()
                     farmerNode.performAction(.interacting, targetPosition: center, duration: 0.52) { [weak self] in
                         guard let self else { return }
@@ -526,7 +552,8 @@ public final class FarmScene: SKScene {
                             in: self.fxLayer,
                             at: center,
                             accentHex: def.accentColorHex,
-                            floatingText: "+\(quantity)  +\(xpGained) XP"
+                            floatingText: "+\(quantity)  +\(xpGained) XP",
+                            itemSpriteName: spriteName
                         )
                     }
                 }
@@ -540,16 +567,18 @@ public final class FarmScene: SKScene {
                     let center = worldCenter(for: GridRect(origin: b.origin, size: def.footprint))
                     farmerNode.performAction(.interacting, targetPosition: center, duration: 0.48)
                 }
-            case .productionCollected(let instanceId, let buildingId, _, let quantity, let xpGained):
+            case .productionCollected(let instanceId, let buildingId, let itemId, let quantity, let xpGained):
                 if let b = state.world.buildings[instanceId], let def = catalog.building(id: buildingId) {
                     let center = worldCenter(for: GridRect(origin: b.origin, size: def.footprint))
+                    let spriteName = catalog.item(id: itemId).map { FarmArtCatalog.itemSpriteName(for: $0) }
                     farmerNode.performAction(.interacting, targetPosition: center, duration: 0.50) { [weak self] in
                         guard let self else { return }
                         FarmEffects.spawnHarvestBurst(
                             in: self.fxLayer,
                             at: center,
                             accentHex: def.accentColorHex,
-                            floatingText: "+\(quantity)  +\(xpGained) XP"
+                            floatingText: "+\(quantity)  +\(xpGained) XP",
+                            itemSpriteName: spriteName
                         )
                     }
                 }
@@ -560,6 +589,7 @@ public final class FarmScene: SKScene {
             case .zoneUnlocked(let zoneId):
                 if let zone = catalog.landZone(id: zoneId) {
                     FarmEffects.spawnConstructionDust(in: fxLayer, at: worldCenter(for: zone.rect))
+                    pulseCameraCelebration()
                 }
             case .decorationPlaced(_, let charmAdded):
                 FarmEffects.spawnHarvestBurst(
@@ -588,12 +618,12 @@ public final class FarmScene: SKScene {
                     )
                 }
             case .leveledUp(let newLevel, _, _, _):
-                FarmEffects.spawnFloatingBanner(
+                FarmEffects.spawnLevelUpCelebration(
                     in: fxLayer,
                     at: cameraNode.position,
-                    text: "LEVEL \(newLevel)!",
-                    colorHex: "#FFE156"
+                    level: newLevel
                 )
+                pulseCameraCelebration()
             default:
                 break
             }
@@ -662,9 +692,14 @@ public final class FarmScene: SKScene {
             terrainLayer.addChild(tuft)
         }
 
-        // 3. Y-Sorted Hero Landmarks in Unified World Layer
+        // 3. Y-Sorted Hero Landmarks in Unified World Layer (+ warm twilight lantern glows)
+        var landmarkLanterns: [SKSpriteNode] = []
+
         let fhRect = catalog.world.farmhouseRect
         let farmhouse = CozyArtworkFactory.makeFarmhouseNode()
+        let fhGlow = CozyArtworkFactory.makeLanternGlow(width: 126, offset: CGPoint(x: 8, y: 18))
+        farmhouse.addChild(fhGlow)
+        landmarkLanterns.append(fhGlow)
         farmhouse.position = worldCenter(for: fhRect)
         farmhouse.zPosition = projection.ySortedZPosition(worldY: frontGroundY(for: fhRect), tieBreaker: 0.8)
         worldEntityLayer.addChild(farmhouse)
@@ -678,16 +713,24 @@ public final class FarmScene: SKScene {
         landmarkNodesByKey["orderBoard"] = orderBoard
 
         let storageBarn = CozyArtworkFactory.makeStorageBarnNode()
+        let barnGlow = CozyArtworkFactory.makeLanternGlow(width: 108, offset: CGPoint(x: 0, y: 16))
+        storageBarn.addChild(barnGlow)
+        landmarkLanterns.append(barnGlow)
         storageBarn.position = worldCenter(for: storageBarnRect)
         storageBarn.zPosition = projection.ySortedZPosition(worldY: frontGroundY(for: storageBarnRect), tieBreaker: 0.8)
         worldEntityLayer.addChild(storageBarn)
         landmarkNodesByKey["storageBarn"] = storageBarn
 
         let marketStall = CozyArtworkFactory.makeMarketStallNode()
+        let marketGlow = CozyArtworkFactory.makeLanternGlow(width: 96, offset: CGPoint(x: 0, y: 20))
+        marketStall.addChild(marketGlow)
+        landmarkLanterns.append(marketGlow)
         marketStall.position = worldCenter(for: marketStallRect)
         marketStall.zPosition = projection.ySortedZPosition(worldY: frontGroundY(for: marketStallRect), tieBreaker: 0.8)
         worldEntityLayer.addChild(marketStall)
         landmarkNodesByKey["marketStall"] = marketStall
+
+        atmosphere.registerLanternGlows(landmarkLanterns)
 
         // 4. Animated Pond with water surface ripples in Terrain Layer
         let pondCoord = GridCoord(x: 22, y: 12)
@@ -769,11 +812,12 @@ public final class FarmScene: SKScene {
             landmarkNodesByKey["zone_sign_\(zone.id)"] = sign
         }
 
-        // 8. Slow drifting sunlit clouds gliding softly across the valley (Foreground Layer)
+        // 8. Slow drifting sunlit clouds + Living Wildlife (Butterflies, Songbirds, Evening Fireflies)
         let cloud1 = CozyArtworkFactory.makeDriftingCloud(startX: centerWorld.x - 520, y: centerWorld.y + 220, spanWidth: 1200, duration: 48)
         let cloud2 = CozyArtworkFactory.makeDriftingCloud(startX: centerWorld.x - 120, y: centerWorld.y - 140, spanWidth: 1200, duration: 62)
         foregroundLayer.addChild(cloud1)
         foregroundLayer.addChild(cloud2)
+        wildlife.populate(in: foregroundLayer, centerWorld: centerWorld)
     }
 
     private func updatePlacementOverlayVisibility() {
