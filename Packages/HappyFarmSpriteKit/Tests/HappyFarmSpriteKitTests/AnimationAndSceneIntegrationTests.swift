@@ -42,14 +42,15 @@ final class AnimationAndSceneIntegrationTests: XCTestCase {
         let texSeed = try XCTUnwrap(cropNode.currentTexture)
         XCTAssertEqual(texSeed.size(), CGSize(width: 192, height: 192))
 
-        // Water the Wheat (30s total growth duration) and observe Stages 2..6 by real elapsed time!
+        // Water the Wheat (30s total growth duration) and observe Stages 2..7 by real elapsed time!
         _ = try GameEngine.apply(.waterPlot(plotId: plotId), to: &state, catalog: catalog, now: clock.now()).get()
 
         let progressionSamples: [(TimeInterval, CropVisualStage)] = [
-            (2.0, .seedling),       // 6.7%
-            (9.0, .young),          // 30%
-            (17.0, .growing),       // 56.7%
-            (25.0, .mature),        // 83.3%
+            (2.0, .germination),    // 6.7%
+            (7.5, .seedling),       // 25.0%
+            (13.5, .young),         // 45.0%
+            (19.5, .growing),       // 65.0%
+            (26.0, .mature),        // 86.7%
             (31.0, .readyForHarvest) // 100%
         ]
 
@@ -73,7 +74,21 @@ final class AnimationAndSceneIntegrationTests: XCTestCase {
             seenTextures.append(tex)
         }
 
-        XCTAssertEqual(seenTextures.count, 6, "Stages 1..6 must each have a distinct texture")
+        XCTAssertEqual(seenTextures.count, 7, "Stages 1..7 must each have a distinct botanical texture")
+
+        // Verify ALL 10 crops x 7 stages load uniform 192x192 textures, and Rice != Wheat!
+        for crop in catalog.crops {
+            for stage in CropVisualStage.allCases where stage != .preparedSoil {
+                let tex = try XCTUnwrap(FarmArtCatalog.cropStageTexture(cropId: crop.id, stage: stage))
+                XCTAssertEqual(tex.size(), CGSize(width: 192, height: 192))
+            }
+        }
+        XCTAssertFalse(
+            FarmArtCatalog.cropStageTexture(cropId: "rice", stage: .seed) === FarmArtCatalog.cropStageTexture(cropId: "wheat", stage: .seed)
+        )
+        XCTAssertFalse(
+            FarmArtCatalog.cropStageTexture(cropId: "rice", stage: .readyForHarvest) === FarmArtCatalog.cropStageTexture(cropId: "wheat", stage: .readyForHarvest)
+        )
     }
 
     // MARK: - Test 2: Place multiple crops next to each other without improper overlap

@@ -71,14 +71,14 @@ public final class PlotNode: SKNode {
            let snapshot = FarmingEngine.growthSnapshot(for: plot, catalog: catalog, at: now),
            let fill = progressFillNode {
             let clamped = CGFloat(min(1.0, max(0.0, snapshot.progress)))
-            let maxWidth: CGFloat = 46.0
-            let barWidth = max(6.0, maxWidth * clamped)
+            let maxWidth: CGFloat = 32.0
+            let barWidth = max(4.0, maxWidth * clamped)
             if abs(barWidth - lastProgressBarWidth) >= 0.5 {
                 lastProgressBarWidth = barWidth
                 fill.path = CGPath(
-                    roundedRect: CGRect(x: -maxWidth * 0.5, y: -3, width: barWidth, height: 6),
-                    cornerWidth: 3,
-                    cornerHeight: 3,
+                    roundedRect: CGRect(x: -maxWidth * 0.5, y: -2.0, width: barWidth, height: 4.0),
+                    cornerWidth: 2.0,
+                    cornerHeight: 2.0,
                     transform: nil
                 )
             }
@@ -114,13 +114,14 @@ public final class PlotNode: SKNode {
             overlayGroup.addChild(badge)
 
         case "progress":
+            // Sleek compact progress pill tucked right below the front soil lip so it NEVER covers crops or characters!
             let container = SKNode()
-            container.position = CGPoint(x: 0, y: 36)
+            container.position = CGPoint(x: 0, y: -20)
 
-            let bg = SKShapeNode(rectOf: CGSize(width: 52, height: 11), cornerRadius: 5.5)
-            bg.fillColor = SKColor(happyFarmHex: "#FFF8E7", alpha: 0.96)
-            bg.strokeColor = SKColor(happyFarmHex: "#5C3D2E")
-            bg.lineWidth = 1.6
+            let bg = SKShapeNode(rectOf: CGSize(width: 36, height: 7), cornerRadius: 3.5)
+            bg.fillColor = SKColor(happyFarmHex: "#FFF8E7", alpha: 0.90)
+            bg.strokeColor = SKColor(happyFarmHex: "#5C3D2E", alpha: 0.85)
+            bg.lineWidth = 1.2
             container.addChild(bg)
 
             let fill = SKShapeNode()

@@ -11,27 +11,33 @@ import AppKit
 #endif
 
 public enum CropVisualStage: Int, CaseIterable, Equatable, Hashable, Sendable {
-    case emptySoil = 0
+    case preparedSoil = 0
     case seed = 1
-    case seedling = 2
-    case young = 3
-    case growing = 4
-    case mature = 5
-    case readyForHarvest = 6
+    case germination = 2
+    case seedling = 3
+    case young = 4
+    case growing = 5
+    case mature = 6
+    case readyForHarvest = 7
+
+    /// Backward-compatible alias for `.preparedSoil`.
+    public static let emptySoil: CropVisualStage = .preparedSoil
 
     public static func from(plotStage: PlotStage, progress: Double) -> CropVisualStage {
         switch plotStage {
         case .emptySoil:
-            return .emptySoil
+            return .preparedSoil
         case .planted:
             return .seed
         case .growing:
             let clamped = min(1.0, max(0.0, progress))
-            if clamped < 0.20 {
+            if clamped < 0.16 {
+                return .germination
+            } else if clamped < 0.34 {
                 return .seedling
-            } else if clamped < 0.45 {
+            } else if clamped < 0.54 {
                 return .young
-            } else if clamped < 0.75 {
+            } else if clamped < 0.76 {
                 return .growing
             } else {
                 return .mature
@@ -300,7 +306,7 @@ public enum FarmArtCatalog {
     // MARK: - 7-Stage Botanical Crop Textures
 
     public static func cropStageSpriteName(cropId: String, stage: CropVisualStage) -> String? {
-        guard stage != .emptySoil else { return nil }
+        guard stage != .preparedSoil else { return nil }
         return "crop_\(cropId)_s\(stage.rawValue)"
     }
 

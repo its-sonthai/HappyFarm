@@ -78,20 +78,46 @@ public final class CropEntityNode: SKNode {
         let stageOrCropChanged = (!hasInitialized) || (nextCropType != cropType) || (nextStage != growthStage)
         guard stageOrCropChanged else { return }
 
-        let animateTransition = hasInitialized && nextStage != .emptySoil
+        let animateTransition = hasInitialized && nextStage != .preparedSoil
+        let wasReadyForHarvest = (growthStage == .readyForHarvest && nextStage == .preparedSoil)
         hasInitialized = true
         cropType = nextCropType
         growthStage = nextStage
 
-        applyTextureAndAnimation(cropId: nextCropType, stage: nextStage, animate: animateTransition)
+        applyTextureAndAnimation(
+            cropId: nextCropType,
+            stage: nextStage,
+            animate: animateTransition,
+            playHarvestClear: wasReadyForHarvest
+        )
     }
 
-    private func applyTextureAndAnimation(cropId: String?, stage: CropVisualStage, animate: Bool) {
+    private func applyTextureAndAnimation(
+        cropId: String?,
+        stage: CropVisualStage,
+        animate: Bool,
+        playHarvestClear: Bool
+    ) {
         cropSprite.removeAction(forKey: "cropTransition")
         cropSprite.removeAction(forKey: "cropSway")
         readySparkle.removeAction(forKey: "sparkleTwinkle")
 
-        guard stage != .emptySoil, let cropId else {
+        guard stage != .preparedSoil, let cropId else {
+            if playHarvestClear {
+                // Brief tactile harvest-pull shimmer before resetting cleanly to empty prepared soil
+                let leaf = CozyArtworkFactory.makeSprite(named: "fx_leaf_fresh", targetWidth: 16)
+                leaf.position = CGPoint(x: 0, y: 12)
+                leaf.zPosition = 5
+                addChild(leaf)
+                leaf.run(SKAction.sequence([
+                    SKAction.group([
+                        SKAction.moveBy(x: 8, y: 26, duration: 0.28),
+                        SKAction.rotate(byAngle: 1.4, duration: 0.28),
+                        SKAction.fadeOut(withDuration: 0.28)
+                    ]),
+                    .removeFromParent()
+                ]))
+            }
             cropSprite.texture = nil
             cropSprite.isHidden = true
             cropSprite.zRotation = 0
@@ -121,11 +147,14 @@ public final class CropEntityNode: SKNode {
         let swayAngle: CGFloat
         let swayDuration: TimeInterval
         switch stage {
-        case .emptySoil, .seed:
+        case .preparedSoil, .seed:
             swayAngle = 0
             swayDuration = 0
+        case .germination:
+            swayAngle = 0.008
+            swayDuration = 1.45
         case .seedling:
-            swayAngle = 0.014
+            swayAngle = 0.015
             swayDuration = 1.35
         case .young:
             swayAngle = 0.022
@@ -134,10 +163,10 @@ public final class CropEntityNode: SKNode {
             swayAngle = 0.030
             swayDuration = 1.15
         case .mature:
-            swayAngle = 0.034
+            swayAngle = 0.035
             swayDuration = 1.05
         case .readyForHarvest:
-            swayAngle = 0.040
+            swayAngle = 0.042
             swayDuration = 0.96
         }
 
