@@ -105,7 +105,7 @@ public enum TesterEngine {
             while !building.queue.isEmpty {
                 let job = building.queue.removeFirst()
                 if let recipe = catalog.recipe(id: job.recipeId) {
-                    building.completedOutputs.append(ItemStack(itemId: recipe.outputItemId, quantity: recipe.outputQuantity))
+                    building.completedOutputs.append(recipe.output)
                 }
             }
             state.world.buildings[id] = building
