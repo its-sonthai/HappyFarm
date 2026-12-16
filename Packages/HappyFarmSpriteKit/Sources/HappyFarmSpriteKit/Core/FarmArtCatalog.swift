@@ -143,6 +143,52 @@ public enum CharacterFacing8: String, CaseIterable, Equatable, Hashable, Sendabl
     }
 }
 
+public enum PetAnimationState: String, CaseIterable, Equatable, Hashable, Sendable {
+    case idle
+    case walking
+    case running
+    case sitting
+    case sleeping
+    case playing
+    case following
+
+    public var assetKey: String {
+        switch self {
+        case .idle: return "idle"
+        case .walking: return "walk"
+        case .running: return "run"
+        case .sitting: return "sit"
+        case .sleeping: return "sleep"
+        case .playing: return "play"
+        case .following: return "follow"
+        }
+    }
+
+    public var frameCount: Int {
+        switch self {
+        case .idle: return 4
+        case .walking: return 4
+        case .running: return 4
+        case .sitting: return 3
+        case .sleeping: return 3
+        case .playing: return 4
+        case .following: return 4
+        }
+    }
+
+    public var timePerFrame: TimeInterval {
+        switch self {
+        case .idle: return 0.30
+        case .walking: return 0.14
+        case .running: return 0.09
+        case .sitting: return 0.42
+        case .sleeping: return 0.56
+        case .playing: return 0.12
+        case .following: return 0.12
+        }
+    }
+}
+
 public enum FarmerAnimationState: String, CaseIterable, Equatable, Hashable, Sendable {
     case idle
     case walking
@@ -316,6 +362,25 @@ public enum FarmArtCatalog {
             }
         }
         if frames.isEmpty, let fallback = texture(named: "char_boy") {
+            frames = [fallback]
+        }
+        frameSequenceCache[cacheKey] = frames
+        return frames
+    }
+
+    public static func petAnimationFrames(petId: String, state: PetAnimationState) -> [SKTexture] {
+        let cacheKey = "\(petId)_\(state.assetKey)"
+        if let cached = frameSequenceCache[cacheKey] {
+            return cached
+        }
+        var frames: [SKTexture] = []
+        frames.reserveCapacity(state.frameCount)
+        for idx in 0..<state.frameCount {
+            if let tex = texture(named: "\(cacheKey)_f\(idx)") {
+                frames.append(tex)
+            }
+        }
+        if frames.isEmpty, let fallback = texture(named: petId) {
             frames = [fallback]
         }
         frameSequenceCache[cacheKey] = frames

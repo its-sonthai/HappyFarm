@@ -45,6 +45,12 @@ public enum FarmCommand: Equatable, Sendable {
     case claimDailyCompletionBonus
     case claimDailyReward
 
+    // Pet Companions
+    case adoptPet(petId: String)
+    case selectCompanionPet(petId: String)
+    case deselectCompanionPet
+    case petCompanion(petId: String)
+
     // Profile & Settings
     case setLanguage(AppLanguage)
     case renameFarm(String)

@@ -446,6 +446,10 @@ public final class GameStore {
             case .storageBarn:
                 storageOpenSignal += 1
             }
+
+        case .tappedCompanionPet(let petId):
+            clearSelections()
+            _ = dispatch(.petCompanion(petId: petId))
         }
     }
 
@@ -566,7 +570,7 @@ public final class GameStore {
             case .itemSold, .orderDelivered, .mainQuestClaimed, .dailyMissionClaimed, .dailyBonusClaimed, .dailyRewardClaimed, .purchaseGranted, .rewardedAdClaimed:
                 CozyHaptics.success()
                 playedSound = .coin
-            case .animalFed:
+            case .animalFed, .petAdopted, .companionPetSelected, .companionPetted:
                 CozyHaptics.success()
                 playedSound = playedSound ?? .animalHappy
             case .penBuilt, .productionBuildingBuilt, .decorationPlaced, .storageUpgraded:

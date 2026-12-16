@@ -129,6 +129,18 @@ public enum GameEngine {
         case .claimDailyReward:
             result = QuestEngine.claimDailyReward(now: effectiveNow, state: &working, catalog: catalog, calendar: calendar)
 
+        case .adoptPet(let petId):
+            result = PetEngine.adoptPet(petId: petId, state: &working, catalog: catalog)
+
+        case .selectCompanionPet(let petId):
+            result = PetEngine.selectCompanion(petId: petId, state: &working, catalog: catalog)
+
+        case .deselectCompanionPet:
+            result = PetEngine.deselectCompanion(state: &working)
+
+        case .petCompanion(let petId):
+            result = PetEngine.petCompanion(petId: petId, now: effectiveNow, state: &working, catalog: catalog)
+
         case .setLanguage(let language):
             working.player.language = language
             result = .success([])

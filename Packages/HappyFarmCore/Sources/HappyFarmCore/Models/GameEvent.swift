@@ -29,6 +29,11 @@ public enum GameEvent: Equatable, Sendable {
 
     case purchaseGranted(productId: String, coins: Int, gems: Int)
     case rewardedAdClaimed(kind: RewardedAdBonusKind)
+
+    case petAdopted(petId: String)
+    case companionPetSelected(petId: String)
+    case companionPetDeselected
+    case companionPetted(petId: String, affection: Int)
 }
 
 public struct CommandOutcome: Equatable, Sendable {

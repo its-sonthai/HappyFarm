@@ -353,6 +353,7 @@ public struct FarmState: Codable, Equatable, Hashable, Sendable {
     public var orders: OrderBoardState
     public var timestamps: FarmTimestamps
     public var monetization: MonetizationState
+    public var pets: PetCompanionState
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion
@@ -363,6 +364,7 @@ public struct FarmState: Codable, Equatable, Hashable, Sendable {
         case orders
         case timestamps
         case monetization
+        case pets
     }
 
     public init(
@@ -373,7 +375,8 @@ public struct FarmState: Codable, Equatable, Hashable, Sendable {
         quests: QuestProgressState,
         orders: OrderBoardState,
         timestamps: FarmTimestamps,
-        monetization: MonetizationState = MonetizationState()
+        monetization: MonetizationState = MonetizationState(),
+        pets: PetCompanionState = PetCompanionState()
     ) {
         self.schemaVersion = schemaVersion
         self.player = player
@@ -383,6 +386,7 @@ public struct FarmState: Codable, Equatable, Hashable, Sendable {
         self.orders = orders
         self.timestamps = timestamps
         self.monetization = monetization
+        self.pets = pets
     }
 
     public init(from decoder: Decoder) throws {
@@ -395,5 +399,6 @@ public struct FarmState: Codable, Equatable, Hashable, Sendable {
         self.orders = try container.decode(OrderBoardState.self, forKey: .orders)
         self.timestamps = try container.decode(FarmTimestamps.self, forKey: .timestamps)
         self.monetization = try container.decodeIfPresent(MonetizationState.self, forKey: .monetization) ?? MonetizationState()
+        self.pets = try container.decodeIfPresent(PetCompanionState.self, forKey: .pets) ?? PetCompanionState()
     }
 }

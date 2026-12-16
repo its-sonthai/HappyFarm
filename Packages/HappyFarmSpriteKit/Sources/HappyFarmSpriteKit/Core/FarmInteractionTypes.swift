@@ -44,4 +44,5 @@ public enum SceneInteractionEvent: Equatable, Sendable {
     case tappedBuilding(UUID)
     case tappedTile(GridCoord)
     case tappedLandmark(VillageLandmark)
+    case tappedCompanionPet(String)
 }

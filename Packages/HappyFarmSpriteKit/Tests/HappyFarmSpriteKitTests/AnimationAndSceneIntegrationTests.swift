@@ -411,4 +411,59 @@ final class AnimationAndSceneIntegrationTests: XCTestCase {
             XCTAssertEqual(farmer.bodySprite.anchorPoint.y, 0.09375, accuracy: 0.001)
         }
     }
+
+    // MARK: - Phase 3: Pet Companion 7-State Animations, A* Follow AI & Idle Personality
+
+    @MainActor
+    func testPhase3PetCompanion7AnimationsAStarFollowAndIdleBehavior() throws {
+        let (catalog, clock, initialState) = try makeFixture()
+        var state = initialState
+
+        // 1. Verify all 4 pets x all 7 PetAnimationStates load uniform 192x192 frames
+        for pet in catalog.pets {
+            for animState in PetAnimationState.allCases {
+                let frames = FarmArtCatalog.petAnimationFrames(petId: pet.id, state: animState)
+                XCTAssertEqual(frames.count, animState.frameCount, "Missing frames for \(pet.id)_\(animState)")
+                for frame in frames {
+                    XCTAssertEqual(frame.size(), CGSize(width: 192, height: 192))
+                }
+            }
+        }
+
+        let scene = FarmScene(size: CGSize(width: 393, height: 852))
+        scene.sync(state: state, catalog: catalog, now: clock.now())
+        let pet = try XCTUnwrap(scene.companionPetNode)
+        XCTAssertEqual(pet.petId, "pet_corgi")
+
+        // 2. Move Farmer across the yard -> Pet follows autonomously using throttled A* pathfinding!
+        let startPetPos = pet.position
+        let farTarget = scene.projection.gridToWorld(GridCoord(x: 17, y: 17))
+        scene.setFarmerWorldPosition(farTarget)
+        for _ in 0..<180 {
+            scene.stepSimulation(deltaTime: 1.0 / 60.0)
+        }
+        let movedDist = hypot(pet.position.x - startPetPos.x, pet.position.y - startPetPos.y)
+        let finalGap = hypot(pet.position.x - scene.farmerNode.position.x, pet.position.y - scene.farmerNode.position.y)
+        XCTAssertGreaterThan(movedDist, 60.0, "Pet companion must actively follow the Farmer")
+        XCTAssertLessThan(finalGap, 95.0, "Pet companion must catch up close to the Farmer")
+        XCTAssertGreaterThan(finalGap, 26.0, "Pet companion must never stand directly on top of the Farmer")
+        XCTAssertGreaterThan(pet.pathfindingCallCount, 0)
+        XCTAssertLessThan(pet.pathfindingCallCount, 20, "A* pathfinding must be throttled for battery efficiency")
+
+        // 3. Farmer stands still -> Pet naturally settles idle -> sitting -> sleeping!
+        for _ in 0..<320 {
+            scene.stepSimulation(deltaTime: 1.0 / 50.0)
+        }
+        XCTAssertTrue(pet.animationState == .sitting || pet.animationState == .sleeping, "Settled pet should sit or sleep calmly")
+
+        // 4. Petting triggers joyful playing reaction!
+        let petOutcome = try GameEngine.apply(.petCompanion(petId: "pet_corgi"), to: &state, catalog: catalog, now: clock.now()).get()
+        scene.playEffects(for: petOutcome.events, state: state, catalog: catalog)
+        XCTAssertEqual(pet.animationState, .playing)
+
+        // 5. Deselecting companion removes PetCompanionNode cleanly from the scene
+        _ = try GameEngine.apply(.deselectCompanionPet, to: &state, catalog: catalog, now: clock.now()).get()
+        scene.sync(state: state, catalog: catalog, now: clock.now())
+        XCTAssertNil(scene.companionPetNode)
+    }
 }

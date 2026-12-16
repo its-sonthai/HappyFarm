@@ -32,7 +32,9 @@ public final class FarmScene: SKScene {
     public private(set) var buildingNodes: [UUID: ProductionBuildingNode] = [:]
     public private(set) var decorationNodes: [UUID: SKNode] = [:]
     public private(set) var farmerNode: FarmerEntityNode
+    public private(set) var companionPetNode: PetCompanionNode?
     public private(set) var landmarkNodesByKey: [String: SKNode] = [:]
+    public private(set) var blockedNavigationTiles: Set<GridCoord> = []
 
     private var dynamicCompanionNodes: [SKNode] = []
     private var obstacleZones: [(center: CGPoint, radius: CGFloat)] = []
@@ -117,7 +119,25 @@ public final class FarmScene: SKScene {
         farmerNode.update(deltaTime: dt, obstacleCenters: obstacleZones)
         farmerNode.zPosition = projection.ySortedZPosition(worldY: farmerNode.position.y, tieBreaker: 2.0)
 
-        // 2. Update autonomous AI & steering for every animal inside every pen
+        // 2. Update Companion Pet A* pathfinding, smooth follow AI & dynamic Y-depth sorting
+        if let pet = companionPetNode {
+            let bounds = GridSize(
+                width: currentCatalog?.world.gridWidth ?? 32,
+                height: currentCatalog?.world.gridHeight ?? 32
+            )
+            pet.update(
+                deltaTime: dt,
+                farmerPosition: farmerNode.position,
+                farmerVelocity: farmerNode.velocity,
+                projection: projection,
+                blockedTiles: blockedNavigationTiles,
+                gridBounds: bounds,
+                obstacleCenters: obstacleZones
+            )
+            pet.zPosition = projection.ySortedZPosition(worldY: pet.position.y, tieBreaker: 1.8)
+        }
+
+        // 3. Update autonomous AI & steering for every animal inside every pen
         for penNode in penNodes.values {
             penNode.updateAnimals(deltaTime: dt)
         }
@@ -139,6 +159,11 @@ public final class FarmScene: SKScene {
 
     public func setAtmosphere(timeOfDay: FarmTimeOfDay, weather: FarmWeather, autoSync: Bool = false) {
         atmosphere.setAtmosphere(timeOfDay: timeOfDay, weather: weather, autoSync: autoSync)
+    }
+
+    public func callCompanionToFarmer() {
+        companionPetNode?.forceRepathNow()
+        companionPetNode?.triggerPlayfulReaction(duration: 0.45)
     }
 
     public func pulseCameraCelebration() {
@@ -178,7 +203,13 @@ public final class FarmScene: SKScene {
         syncAnimalPens(state: state, catalog: catalog)
         syncProductionBuildings(state: state, catalog: catalog, now: now)
         syncDecorations(state: state, catalog: catalog)
+        syncCompanionPet(state: state, catalog: catalog)
         rebuildObstacleList(state: state, catalog: catalog)
+        blockedNavigationTiles = GridPathfinder.solidBlockedTiles(
+            in: state,
+            catalog: catalog,
+            extraBlockedRects: [storageBarnRect, marketStallRect]
+        )
         atmosphere.syncClockIfEnabled(now: now)
 
         if activeTool.isPlacementTool {
@@ -350,6 +381,34 @@ public final class FarmScene: SKScene {
         }
     }
 
+    private func syncCompanionPet(state: FarmState, catalog: GameCatalog) {
+        guard let activePetId = state.pets.activePetId,
+              let def = catalog.pet(id: activePetId) else {
+            companionPetNode?.removeFromParent()
+            companionPetNode = nil
+            return
+        }
+
+        if let existing = companionPetNode, existing.petId == activePetId {
+            return
+        }
+
+        let spawnPos = companionPetNode?.position ?? CGPoint(
+            x: farmerNode.position.x - 48,
+            y: farmerNode.position.y - 10
+        )
+        companionPetNode?.removeFromParent()
+
+        let petNode = PetCompanionNode(
+            petId: def.id,
+            followSpeed: CGFloat(def.followSpeed),
+            initialPosition: spawnPos
+        )
+        petNode.zPosition = projection.ySortedZPosition(worldY: spawnPos.y, tieBreaker: 1.8)
+        worldEntityLayer.addChild(petNode)
+        companionPetNode = petNode
+    }
+
     private func rebuildObstacleList(state: FarmState, catalog: GameCatalog) {
         var obstacles: [(center: CGPoint, radius: CGFloat)] = [
             (worldCenter(for: catalog.world.farmhouseRect), 82),
@@ -435,6 +494,13 @@ public final class FarmScene: SKScene {
 
         if activeTool.isPlacementTool {
             onInteraction?(.tappedTile(coord))
+            return
+        }
+
+        if activeTool == .inspect,
+           let pet = companionPetNode,
+           hypot(point.x - pet.position.x, point.y - (pet.position.y + 18)) <= 34.0 {
+            onInteraction?(.tappedCompanionPet(pet.petId))
             return
         }
 
@@ -624,6 +690,11 @@ public final class FarmScene: SKScene {
                     level: newLevel
                 )
                 pulseCameraCelebration()
+            case .companionPetted, .companionPetSelected, .petAdopted:
+                if let pet = companionPetNode {
+                    pet.triggerPlayfulReaction(duration: 1.1)
+                    FarmEffects.spawnHeartsBurst(in: fxLayer, at: CGPoint(x: pet.position.x, y: pet.position.y + 18))
+                }
             default:
                 break
             }
@@ -741,11 +812,10 @@ public final class FarmScene: SKScene {
             terrainLayer.addChild(pond)
         }
 
-        // 5. Living Villager Mina & Cozy Pets strolling smoothly with live Y-depth sorting!
+        // 5. Living Villager Mina strolling smoothly with live Y-depth sorting!
+        // (Pets are now full A*-navigating PetCompanionNode entities!)
         let companions: [(String, GridCoord, CGFloat, CGPoint)] = [
-            ("char_girl", GridCoord(x: 15, y: 12), 54, CGPoint(x: 42, y: -22)),
-            ("pet_corgi", GridCoord(x: 13, y: 15), 40, CGPoint(x: 26, y: 12)),
-            ("pet_kitten", GridCoord(x: 12, y: 17), 34, CGPoint(x: -18, y: 10))
+            ("char_girl", GridCoord(x: 15, y: 12), 54, CGPoint(x: 42, y: -22))
         ]
         for (spriteName, coord, width, patrol) in companions {
             let companionNode = CozyArtworkFactory.makeChibiCompanionNode(

@@ -34,6 +34,11 @@ private struct QuestsCatalogFile: Codable {
     let dailyRewards: [DailyRewardDefinition]
 }
 
+private struct PetsCatalogFile: Codable {
+    let schemaVersion: Int
+    let pets: [PetDefinition]
+}
+
 public struct GameCatalog: Sendable, Equatable {
     public let items: [ItemDefinition]
     public let crops: [CropDefinition]
@@ -45,6 +50,7 @@ public struct GameCatalog: Sendable, Equatable {
     public let dailyMissionTemplates: [DailyMissionTemplate]
     public let dailyCompletionBonus: DailyCompletionBonus
     public let dailyRewards: [DailyRewardDefinition]
+    public let pets: [PetDefinition]
     public let world: WorldConfig
 
     private let itemsById: [String: ItemDefinition]
@@ -59,6 +65,7 @@ public struct GameCatalog: Sendable, Equatable {
     private let decorationsById: [String: DecorationDefinition]
     private let mainQuestsById: [String: MainQuestDefinition]
     private let dailyTemplatesById: [String: DailyMissionTemplate]
+    private let petsById: [String: PetDefinition]
 
     public init(
         items: [ItemDefinition],
@@ -71,6 +78,7 @@ public struct GameCatalog: Sendable, Equatable {
         dailyMissionTemplates: [DailyMissionTemplate],
         dailyCompletionBonus: DailyCompletionBonus,
         dailyRewards: [DailyRewardDefinition],
+        pets: [PetDefinition] = [],
         world: WorldConfig
     ) throws {
         self.items = items
@@ -83,6 +91,7 @@ public struct GameCatalog: Sendable, Equatable {
         self.dailyMissionTemplates = dailyMissionTemplates
         self.dailyCompletionBonus = dailyCompletionBonus
         self.dailyRewards = dailyRewards.sorted { $0.day < $1.day }
+        self.pets = pets
         self.world = world
 
         self.itemsById = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -97,6 +106,7 @@ public struct GameCatalog: Sendable, Equatable {
         self.decorationsById = Dictionary(world.decorations.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         self.mainQuestsById = Dictionary(mainQuests.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         self.dailyTemplatesById = Dictionary(dailyMissionTemplates.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        self.petsById = Dictionary(pets.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         try validateIntegrity()
     }
@@ -112,6 +122,7 @@ public struct GameCatalog: Sendable, Equatable {
         let productionFile: ProductionCatalogFile = try decodeJSON(named: "production", from: bundle)
         let levelsFile: LevelsCatalogFile = try decodeJSON(named: "levels", from: bundle)
         let questsFile: QuestsCatalogFile = try decodeJSON(named: "quests", from: bundle)
+        let petsFile: PetsCatalogFile = try decodeJSON(named: "pets", from: bundle)
         let worldFile: WorldConfig = try decodeJSON(named: "world", from: bundle)
 
         return try GameCatalog(
@@ -125,6 +136,7 @@ public struct GameCatalog: Sendable, Equatable {
             dailyMissionTemplates: questsFile.dailyMissionTemplates,
             dailyCompletionBonus: questsFile.dailyCompletionBonus,
             dailyRewards: questsFile.dailyRewards,
+            pets: petsFile.pets,
             world: worldFile
         )
     }
@@ -155,6 +167,7 @@ public struct GameCatalog: Sendable, Equatable {
     public func decoration(id: String) -> DecorationDefinition? { decorationsById[id] }
     public func mainQuest(id: String) -> MainQuestDefinition? { mainQuestsById[id] }
     public func dailyMissionTemplate(id: String) -> DailyMissionTemplate? { dailyTemplatesById[id] }
+    public func pet(id: String) -> PetDefinition? { petsById[id] }
 
     public var maxLevel: Int { levels.last?.level ?? 30 }
 

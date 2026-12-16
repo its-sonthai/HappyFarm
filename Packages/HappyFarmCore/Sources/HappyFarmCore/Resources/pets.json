@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "pets": [
+    {
+      "id": "pet_corgi",
+      "name": { "en": "Sunny the Corgi", "vi": "Cún Corgi Nắng" },
+      "species": { "en": "Farm Corgi", "vi": "Chó Corgi" },
+      "description": { "en": "Cheerful little herder who loves trotting right beside you.", "vi": "Chú cún nhanh nhẹn luôn thích lon ton theo sát bước chân bạn." },
+      "spriteBaseName": "pet_corgi",
+      "costCoins": 0,
+      "costGems": 0,
+      "unlockLevel": 1,
+      "followSpeed": 152,
+      "accentColorHex": "#E8A054"
+    },
+    {
+      "id": "pet_kitten",
+      "name": { "en": "Mochi the Kitten", "vi": "Mèo Mochi" },
+      "species": { "en": "Cream Tabby", "vi": "Mèo Mướp Kem" },
+      "description": { "en": "Gentle purring kitten who curls up for naps near sunny flowerbeds.", "vi": "Chú mèo dịu dàng thích cuộn tròn ngủ trưa bên luống hoa nắng." },
+      "spriteBaseName": "pet_kitten",
+      "costCoins": 320,
+      "costGems": 0,
+      "unlockLevel": 2,
+      "followSpeed": 160,
+      "accentColorHex": "#C89D7C"
+    },
+    {
+      "id": "pet_bunny",
+      "name": { "en": "Clover the Bunny", "vi": "Thỏ Bông Cỏ Ba Lá" },
+      "species": { "en": "Lop-Eared Bunny", "vi": "Thỏ Tai Cụp" },
+      "description": { "en": "Fluffy lop-eared friend who hops happily around your carrot patch.", "vi": "Chú thỏ bông tai cụp rất thích nhảy nhót quanh luống cà rốt." },
+      "spriteBaseName": "pet_bunny",
+      "costCoins": 850,
+      "costGems": 0,
+      "unlockLevel": 5,
+      "followSpeed": 168,
+      "accentColorHex": "#F4A4B8"
+    },
+    {
+      "id": "pet_duckling",
+      "name": { "en": "Pip the Duckling", "vi": "Vịt Con Quạc" },
+      "species": { "en": "Pond Duckling", "vi": "Vịt Vàng Nhỏ" },
+      "description": { "en": "Plucky yellow duckling with a red scarf who waddles everywhere with you.", "vi": "Chú vịt vàng quàng khăn đỏ lạch bạch theo bạn khắp nông trại." },
+      "spriteBaseName": "pet_duckling",
+      "costCoins": 1400,
+      "costGems": 0,
+      "unlockLevel": 8,
+      "followSpeed": 148,
+      "accentColorHex": "#F5C642"
+    }
+  ]
+}

@@ -44,6 +44,7 @@ public struct MainFarmView: View {
     @State private var showQuests = false
     @State private var showDailyRewards = false
     @State private var showExpansion = false
+    @State private var showPets = false
     @State private var showSettings = false
     @State private var showGemShop = false
 
@@ -285,6 +286,15 @@ public struct MainFarmView: View {
                             size: sideButtonSize
                         ) {
                             showExpansion = true
+                        }
+
+                        GlossyHeroButton(
+                            title: language == .vi ? "Thú cưng" : "Pets",
+                            artName: state.pets.activePetId ?? "pet_corgi",
+                            palette: .honeyAmber,
+                            size: sideButtonSize
+                        ) {
+                            showPets = true
                         }
 
                         GlossyHeroButton(
@@ -532,6 +542,29 @@ public struct MainFarmView: View {
                     onSelectTool(.placeDecoration(decorationId: decoId))
                 },
                 onClose: { showExpansion = false }
+            )
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showPets) {
+            PetCompanionSheet(
+                state: state,
+                catalog: catalog,
+                onAdoptPet: { petId in
+                    onDispatch(.adoptPet(petId: petId))
+                },
+                onSelectCompanion: { petId in
+                    onDispatch(.selectCompanionPet(petId: petId))
+                },
+                onDeselectCompanion: {
+                    onDispatch(.deselectCompanionPet)
+                },
+                onPetCompanion: { petId in
+                    onDispatch(.petCompanion(petId: petId))
+                },
+                onCallCompanion: {
+                    scene.callCompanionToFarmer()
+                },
+                onClose: { showPets = false }
             )
             .presentationDetents([.medium, .large])
         }
