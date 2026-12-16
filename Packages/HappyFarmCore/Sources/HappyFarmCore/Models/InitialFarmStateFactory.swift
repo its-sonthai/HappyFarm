@@ -21,6 +21,24 @@ public enum InitialFarmStateFactory {
             plots[plot.id] = plot
         }
 
+        // Starter clearable natural obstacles placed near the wild outer edges of the starting yard
+        // (strictly clear of Farmhouse courtyard, starter plots, paths, and building spots!)
+        let starterObstacleSpecs: [(NaturalObstacleKind, GridCoord)] = [
+            (.boulder, GridCoord(x: 20, y: 11)),
+            (.boulder, GridCoord(x: 19, y: 20)),
+            (.wildBush, GridCoord(x: 15, y: 10)),
+            (.wildBush, GridCoord(x: 20, y: 18)),
+            (.log, GridCoord(x: 11, y: 15)),
+            (.oldTree, GridCoord(x: 21, y: 20))
+        ]
+        var obstacles: [UUID: NaturalObstacleState] = [:]
+        for (kind, coord) in starterObstacleSpecs {
+            let obs = NaturalObstacleState(id: UUID(), kind: kind, coord: coord, zoneId: nil)
+            obstacles[obs.id] = obs
+        }
+
+        let starterAvailablePlots = catalog.level(1)?.additionalPlots ?? 4
+
         let dayKey = DayKeyFormatter.dayKey(for: now, calendar: calendar)
         let firstQuestId = catalog.mainQuests.first?.id
 
@@ -51,11 +69,14 @@ public enum InitialFarmStateFactory {
             ),
             world: WorldState(
                 unlockedZoneIds: [],
-                availablePlotsToPlace: 0,
+                availablePlotsToPlace: starterAvailablePlots,
                 plots: plots,
                 pens: [:],
                 buildings: [:],
-                decorations: [:]
+                decorations: [:],
+                terrainOverrides: [:],
+                naturalObstacles: obstacles,
+                expansionMaterials: ["wood": 2, "stone": 2]
             ),
             quests: QuestProgressState(
                 activeMainQuestId: firstQuestId,

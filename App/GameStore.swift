@@ -450,11 +450,50 @@ public final class GameStore {
         case .tappedCompanionPet(let petId):
             clearSelections()
             _ = dispatch(.petCompanion(petId: petId))
+
+        case .tappedObstacle(let obstacleId):
+            handleObstacleTap(obstacleId: obstacleId)
+        }
+    }
+
+    private func handleObstacleTap(obstacleId: UUID) {
+        guard let obs = state.world.naturalObstacles[obstacleId] else { return }
+        let lang = state.player.language
+        switch activeTool {
+        case .axe:
+            if obs.kind.requiredTool == .axe {
+                _ = dispatch(.clearObstacle(obstacleId: obstacleId, tool: .axe))
+            } else {
+                showToast(lang == .vi ? "Hãy dùng Cuốc Chim để đập đá lớn!" : "Use the Pickaxe to break boulders!", isError: true)
+            }
+        case .pickaxe:
+            if obs.kind.requiredTool == .pickaxe {
+                _ = dispatch(.clearObstacle(obstacleId: obstacleId, tool: .pickaxe))
+            } else {
+                showToast(lang == .vi ? "Hãy dùng Rìu để dọn bụi cây & gỗ!" : "Use the Axe to chop bushes & logs!", isError: true)
+            }
+        default:
+            let toolName = obs.kind.requiredTool == .pickaxe
+                ? (lang == .vi ? "Cuốc Chim" : "Pickaxe")
+                : (lang == .vi ? "Rìu" : "Axe")
+            showToast(
+                lang == .vi ? "Chọn \(toolName) để dọn chướng ngại vật này!" : "Select the \(toolName) tool to clear this obstacle!",
+                isError: false
+            )
         }
     }
 
     private func handleTilePlacementOrDismiss(coord: GridCoord) {
         switch activeTool {
+        case .hoe:
+            let res = dispatch(.tillTile(at: coord))
+            if case .success = res {
+                CozyHaptics.success()
+                if state.world.availablePlotsToPlace == 0 {
+                    activeTool = .inspect
+                }
+            }
+
         case .placeNewPlot:
             let res = dispatch(.placeNewPlot(at: coord))
             if case .success = res {
@@ -523,7 +562,10 @@ public final class GameStore {
         case .harvest:
             dispatch(.harvestPlot(plotId: plotId))
 
-        case .placeNewPlot, .placeAnimalPen, .placeProductionBuilding, .placeDecoration:
+        case .shovel:
+            _ = dispatch(.untillPlot(plotId: plotId))
+
+        case .hoe, .axe, .pickaxe, .placeNewPlot, .placeAnimalPen, .placeProductionBuilding, .placeDecoration:
             break
         }
     }
@@ -558,9 +600,12 @@ public final class GameStore {
 
         for event in events {
             switch event {
-            case .cropPlanted:
+            case .cropPlanted, .tileTilled:
                 CozyHaptics.lightTap()
                 playedSound = playedSound ?? .plant
+            case .plotUntilled, .obstacleCleared:
+                CozyHaptics.success()
+                playedSound = playedSound ?? .buildThud
             case .cropWatered:
                 CozyHaptics.lightTap()
                 playedSound = playedSound ?? .water

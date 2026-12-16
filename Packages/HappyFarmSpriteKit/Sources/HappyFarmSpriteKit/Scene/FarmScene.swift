@@ -31,6 +31,7 @@ public final class FarmScene: SKScene {
     public private(set) var penNodes: [UUID: AnimalPenNode] = [:]
     public private(set) var buildingNodes: [UUID: ProductionBuildingNode] = [:]
     public private(set) var decorationNodes: [UUID: SKNode] = [:]
+    public private(set) var obstacleNodes: [UUID: SKNode] = [:]
     public private(set) var farmerNode: FarmerEntityNode
     public private(set) var companionPetNode: PetCompanionNode?
     public private(set) var landmarkNodesByKey: [String: SKNode] = [:]
@@ -42,9 +43,11 @@ public final class FarmScene: SKScene {
     private var plotIdByCoord: [GridCoord: UUID] = [:]
     private var penIdByCoord: [GridCoord: UUID] = [:]
     private var buildingIdByCoord: [GridCoord: UUID] = [:]
+    private var obstacleIdByCoord: [GridCoord: UUID] = [:]
 
     private var lastUnlockedZonesSignature: Set<String> = []
     private var lastLanguage: AppLanguage = .vi
+    private var lastTerrainOverridesCount: Int = -1
     private var lastPlacementSignature: String = ""
     private var hasBuiltTerrain = false
     private var hasCenteredCamera = false
@@ -57,8 +60,8 @@ public final class FarmScene: SKScene {
     private let minCameraScale: CGFloat = 0.55
     private let maxCameraScale: CGFloat = 1.90
 
-    private let storageBarnRect = GridRect(x: 7, y: 11, width: 3, height: 3)
-    private let marketStallRect = GridRect(x: 8, y: 18, width: 2, height: 2)
+    private var storageBarnRect: GridRect { WorldLayoutQueries.storageBarnRect }
+    private var marketStallRect: GridRect { WorldLayoutQueries.marketStallRect }
 
     public override init(size: CGSize) {
         let initialFarmerPoint = IsometricProjection(tileWidth: 96, tileHeight: 48).gridToWorld(GridCoord(x: 13, y: 14))
@@ -191,11 +194,13 @@ public final class FarmScene: SKScene {
         let needsTerrainRebuild = !hasBuiltTerrain
             || lastUnlockedZonesSignature != state.world.unlockedZoneIds
             || lastLanguage != state.player.language
+            || lastTerrainOverridesCount != state.world.terrainOverrides.count
 
         if needsTerrainRebuild {
             rebuildTerrainAndLandmarks(state: state, catalog: catalog)
             lastUnlockedZonesSignature = state.world.unlockedZoneIds
             lastLanguage = state.player.language
+            lastTerrainOverridesCount = state.world.terrainOverrides.count
             hasBuiltTerrain = true
         }
 
@@ -203,13 +208,10 @@ public final class FarmScene: SKScene {
         syncAnimalPens(state: state, catalog: catalog)
         syncProductionBuildings(state: state, catalog: catalog, now: now)
         syncDecorations(state: state, catalog: catalog)
+        syncNaturalObstacles(state: state)
         syncCompanionPet(state: state, catalog: catalog)
         rebuildObstacleList(state: state, catalog: catalog)
-        blockedNavigationTiles = GridPathfinder.solidBlockedTiles(
-            in: state,
-            catalog: catalog,
-            extraBlockedRects: [storageBarnRect, marketStallRect]
-        )
+        blockedNavigationTiles = GridPathfinder.solidBlockedTiles(in: state, catalog: catalog)
         atmosphere.syncClockIfEnabled(now: now)
 
         if activeTool.isPlacementTool {
@@ -381,6 +383,30 @@ public final class FarmScene: SKScene {
         }
     }
 
+    private func syncNaturalObstacles(state: FarmState) {
+        let validIds = Set(state.world.naturalObstacles.keys)
+        for (id, node) in obstacleNodes where !validIds.contains(id) {
+            node.removeFromParent()
+            obstacleNodes.removeValue(forKey: id)
+        }
+
+        obstacleIdByCoord.removeAll(keepingCapacity: true)
+        for obstacle in state.world.naturalObstacles.values {
+            obstacleIdByCoord[obstacle.coord] = obstacle.id
+            let pt = projection.gridToWorld(obstacle.coord)
+            let node: SKNode
+            if let existing = obstacleNodes[obstacle.id] {
+                node = existing
+            } else {
+                node = CozyArtworkFactory.makeNaturalObstacleNode(kind: obstacle.kind)
+                worldEntityLayer.addChild(node)
+                obstacleNodes[obstacle.id] = node
+            }
+            node.position = pt
+            node.zPosition = projection.ySortedZPosition(worldY: pt.y, tieBreaker: 0.7)
+        }
+    }
+
     private func syncCompanionPet(state: FarmState, catalog: GameCatalog) {
         guard let activePetId = state.pets.activePetId,
               let def = catalog.pet(id: activePetId) else {
@@ -501,6 +527,11 @@ public final class FarmScene: SKScene {
            let pet = companionPetNode,
            hypot(point.x - pet.position.x, point.y - (pet.position.y + 18)) <= 34.0 {
             onInteraction?(.tappedCompanionPet(pet.petId))
+            return
+        }
+
+        if let obstacleId = obstacleIdByCoord[coord] {
+            onInteraction?(.tappedObstacle(obstacleId))
             return
         }
 
@@ -695,6 +726,22 @@ public final class FarmScene: SKScene {
                     pet.triggerPlayfulReaction(duration: 1.1)
                     FarmEffects.spawnHeartsBurst(in: fxLayer, at: CGPoint(x: pet.position.x, y: pet.position.y + 18))
                 }
+            case .tileTilled(_, let coord):
+                let pt = projection.gridToWorld(coord)
+                farmerNode.performAction(.planting, targetPosition: pt, duration: 0.48) { [weak self] in
+                    guard let self else { return }
+                    FarmEffects.spawnPlantPuff(in: self.fxLayer, at: pt)
+                }
+            case .plotUntilled(let coord):
+                let pt = projection.gridToWorld(coord)
+                FarmEffects.spawnPlantPuff(in: fxLayer, at: pt)
+            case .obstacleCleared(_, _, let coord, _, let amount, let coins):
+                let pt = projection.gridToWorld(coord)
+                farmerNode.performAction(.harvesting, targetPosition: pt, duration: 0.50) { [weak self] in
+                    guard let self else { return }
+                    FarmEffects.spawnConstructionDust(in: self.fxLayer, at: pt)
+                    FarmEffects.spawnFloatingBanner(in: self.fxLayer, at: CGPoint(x: pt.x, y: pt.y + 24), text: "+\(coins)  +\(amount)", colorHex: "#FFE156")
+                }
             default:
                 break
             }
@@ -734,20 +781,23 @@ public final class FarmScene: SKScene {
             }
         }
 
-        // 2. Warm sunlit cobblestone paths connecting Farmhouse, Garden Plots & Order Board
-        let pathCoords: [GridCoord] = [
-            GridCoord(x: 13, y: 12), GridCoord(x: 13, y: 13), GridCoord(x: 13, y: 14),
-            GridCoord(x: 13, y: 15), GridCoord(x: 13, y: 16), GridCoord(x: 12, y: 16),
-            GridCoord(x: 12, y: 17), GridCoord(x: 12, y: 18),
-            GridCoord(x: 14, y: 12), GridCoord(x: 15, y: 12), GridCoord(x: 16, y: 12),
-            GridCoord(x: 17, y: 12), GridCoord(x: 17, y: 13), GridCoord(x: 17, y: 14),
-            GridCoord(x: 14, y: 15), GridCoord(x: 15, y: 15), GridCoord(x: 16, y: 15)
-        ]
-        for coord in pathCoords {
-            let tile = CozyArtworkFactory.makeSunlitPathTile(projection: projection)
-            tile.position = projection.gridToWorld(coord)
-            tile.zPosition = projection.zPosition(for: coord, layer: .groundOverlay, subOffset: -20)
-            terrainLayer.addChild(tile)
+        // 2. Unified Isometric Terrain Tiles across all unlocked rects (Stone courtyard, wild grass, natural dirt, paths)
+        var unlockedRects: [GridRect] = [catalog.world.startingUnlockedRect]
+        for zoneId in state.world.unlockedZoneIds {
+            if let zone = catalog.landZone(id: zoneId) {
+                unlockedRects.append(zone.rect)
+            }
+        }
+        for rect in unlockedRects {
+            for coord in rect.allCoords {
+                let terrain = WorldLayoutQueries.terrainType(at: coord, in: state, catalog: catalog)
+                if let tileNode = CozyArtworkFactory.makeTerrainTile(type: terrain, projection: projection) {
+                    tileNode.position = projection.gridToWorld(coord)
+                    let sub: CGFloat = (terrain == .stoneGround || terrain == .naturalPath) ? -18 : -24
+                    tileNode.zPosition = projection.zPosition(for: coord, layer: .groundOverlay, subOffset: sub)
+                    terrainLayer.addChild(tileNode)
+                }
+            }
         }
 
         // 2b. Subtle swaying ambient meadow grass & clover tufts
@@ -908,12 +958,12 @@ public final class FarmScene: SKScene {
     }
 
     private func placementSignature(for state: FarmState) -> String {
-        "\(activeTool)_\(state.world.unlockedZoneIds.count)_\(state.world.plots.count)_\(state.world.pens.count)_\(state.world.buildings.count)_\(state.world.decorations.count)"
+        "\(activeTool)_\(state.world.unlockedZoneIds.count)_\(state.world.plots.count)_\(state.world.pens.count)_\(state.world.buildings.count)_\(state.world.decorations.count)_\(state.world.naturalObstacles.count)"
     }
 
     private func placementFootprint(catalog: GameCatalog) -> GridSize? {
         switch activeTool {
-        case .placeNewPlot:
+        case .hoe, .placeNewPlot:
             return GridSize(width: 1, height: 1)
         case .placeAnimalPen(let animalId):
             return catalog.animal(id: animalId)?.penFootprint
@@ -951,6 +1001,10 @@ public final class FarmScene: SKScene {
                         valid = false
                         break
                     }
+                }
+                if valid && activeTool == .hoe {
+                    let terrain = WorldLayoutQueries.terrainType(at: coord, in: state, catalog: catalog)
+                    if !terrain.isTillable { valid = false }
                 }
                 if valid && occupiedRects.contains(where: { $0.intersects(candidate) }) {
                     valid = false

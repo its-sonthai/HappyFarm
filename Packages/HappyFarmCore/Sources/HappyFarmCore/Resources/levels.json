@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "levels": [
-    { "level": 1, "xpRequiredForNext": 50, "rewardCoins": 0, "rewardGems": 0, "additionalPlots": 0, "perks": [], "unlocksSummary": { "en": "Starter Farm, Wheat & Carrot", "vi": "Nông trại khởi đầu, Lúa Mì & Cà Rốt" } },
+    { "level": 1, "xpRequiredForNext": 50, "rewardCoins": 0, "rewardGems": 0, "additionalPlots": 4, "perks": [], "unlocksSummary": { "en": "Starter Farm, Hoe Tilling, Wheat & Carrot", "vi": "Nông trại khởi đầu, Cuốc Xới Đất, Lúa Mì & Cà Rốt" } },
     { "level": 2, "xpRequiredForNext": 150, "rewardCoins": 100, "rewardGems": 3, "additionalPlots": 2, "perks": [], "unlocksSummary": { "en": "Corn, Feed Mill, Chicken Coop & +2 Plots", "vi": "Ngô, Cối Xay, Chuồng Gà & +2 Ô Đất" } },
     { "level": 3, "xpRequiredForNext": 300, "rewardCoins": 150, "rewardGems": 3, "additionalPlots": 0, "perks": [], "unlocksSummary": { "en": "Bakery (Bread) & Daily Missions", "vi": "Tiệm Bánh (Bánh Mì) & Nhiệm Vụ Ngày" } },
     { "level": 4, "xpRequiredForNext": 490, "rewardCoins": 200, "rewardGems": 3, "additionalPlots": 2, "perks": [], "unlocksSummary": { "en": "Potato, Cornbread, Fences & +2 Plots", "vi": "Khoai Tây, Bánh Ngô, Hàng Rào & +2 Ô Đất" } },

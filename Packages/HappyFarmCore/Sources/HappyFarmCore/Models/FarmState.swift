@@ -195,11 +195,25 @@ public struct PlacedDecorationState: Codable, Equatable, Hashable, Sendable, Ide
     public let id: UUID
     public let decorationId: String
     public var origin: GridCoord
+    public var rotation: Int
 
-    public init(id: UUID = UUID(), decorationId: String, origin: GridCoord) {
+    public init(id: UUID = UUID(), decorationId: String, origin: GridCoord, rotation: Int = 0) {
         self.id = id
         self.decorationId = decorationId
         self.origin = origin
+        self.rotation = ((rotation % 4) + 4) % 4
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, decorationId, origin, rotation
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try c.decode(UUID.self, forKey: .id)
+        self.decorationId = try c.decode(String.self, forKey: .decorationId)
+        self.origin = try c.decode(GridCoord.self, forKey: .origin)
+        self.rotation = try c.decodeIfPresent(Int.self, forKey: .rotation) ?? 0
     }
 }
 
@@ -210,6 +224,21 @@ public struct WorldState: Codable, Equatable, Hashable, Sendable {
     public var pens: [UUID: AnimalPenState]
     public var buildings: [UUID: ProductionBuildingState]
     public var decorations: [UUID: PlacedDecorationState]
+    public var terrainOverrides: [String: TerrainType]
+    public var naturalObstacles: [UUID: NaturalObstacleState]
+    public var expansionMaterials: [String: Int]
+
+    enum CodingKeys: String, CodingKey {
+        case unlockedZoneIds
+        case availablePlotsToPlace
+        case plots
+        case pens
+        case buildings
+        case decorations
+        case terrainOverrides
+        case naturalObstacles
+        case expansionMaterials
+    }
 
     public init(
         unlockedZoneIds: Set<String> = [],
@@ -217,7 +246,10 @@ public struct WorldState: Codable, Equatable, Hashable, Sendable {
         plots: [UUID: FarmPlotState] = [:],
         pens: [UUID: AnimalPenState] = [:],
         buildings: [UUID: ProductionBuildingState] = [:],
-        decorations: [UUID: PlacedDecorationState] = [:]
+        decorations: [UUID: PlacedDecorationState] = [:],
+        terrainOverrides: [String: TerrainType] = [:],
+        naturalObstacles: [UUID: NaturalObstacleState] = [:],
+        expansionMaterials: [String: Int] = ["wood": 2, "stone": 2]
     ) {
         self.unlockedZoneIds = unlockedZoneIds
         self.availablePlotsToPlace = availablePlotsToPlace
@@ -225,6 +257,22 @@ public struct WorldState: Codable, Equatable, Hashable, Sendable {
         self.pens = pens
         self.buildings = buildings
         self.decorations = decorations
+        self.terrainOverrides = terrainOverrides
+        self.naturalObstacles = naturalObstacles
+        self.expansionMaterials = expansionMaterials
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.unlockedZoneIds = try c.decode(Set<String>.self, forKey: .unlockedZoneIds)
+        self.availablePlotsToPlace = try c.decode(Int.self, forKey: .availablePlotsToPlace)
+        self.plots = try c.decode([UUID: FarmPlotState].self, forKey: .plots)
+        self.pens = try c.decode([UUID: AnimalPenState].self, forKey: .pens)
+        self.buildings = try c.decode([UUID: ProductionBuildingState].self, forKey: .buildings)
+        self.decorations = try c.decode([UUID: PlacedDecorationState].self, forKey: .decorations)
+        self.terrainOverrides = try c.decodeIfPresent([String: TerrainType].self, forKey: .terrainOverrides) ?? [:]
+        self.naturalObstacles = try c.decodeIfPresent([UUID: NaturalObstacleState].self, forKey: .naturalObstacles) ?? [:]
+        self.expansionMaterials = try c.decodeIfPresent([String: Int].self, forKey: .expansionMaterials) ?? ["wood": 2, "stone": 2]
     }
 }
 
@@ -343,7 +391,7 @@ public struct MonetizationState: Codable, Equatable, Hashable, Sendable {
 }
 
 public struct FarmState: Codable, Equatable, Hashable, Sendable {
-    public static let currentSchemaVersion: Int = 1
+    public static let currentSchemaVersion: Int = 2
 
     public var schemaVersion: Int
     public var player: PlayerProfile

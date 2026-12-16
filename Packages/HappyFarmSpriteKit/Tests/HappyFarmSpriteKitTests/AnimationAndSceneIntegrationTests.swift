@@ -100,6 +100,10 @@ final class AnimationAndSceneIntegrationTests: XCTestCase {
         let scene = FarmScene(size: CGSize(width: 393, height: 852))
         state.storage.items["seed_wheat"] = 10
 
+        // Till 2 extra adjacent plots cleanly so we have a 2x2 grid at (16..17, 14..15)
+        _ = try GameEngine.apply(.tillTile(at: GridCoord(x: 16, y: 15)), to: &state, catalog: catalog, now: clock.now()).get()
+        _ = try GameEngine.apply(.tillTile(at: GridCoord(x: 17, y: 15)), to: &state, catalog: catalog, now: clock.now()).get()
+
         for plotId in state.world.plots.keys {
             _ = try GameEngine.apply(.plantCrop(plotId: plotId, cropId: "wheat"), to: &state, catalog: catalog, now: clock.now()).get()
             _ = try GameEngine.apply(.waterPlot(plotId: plotId), to: &state, catalog: catalog, now: clock.now()).get()
@@ -108,9 +112,9 @@ final class AnimationAndSceneIntegrationTests: XCTestCase {
         GameEngine.tick(state: &state, catalog: catalog, now: clock.now())
         scene.sync(state: state, catalog: catalog, now: clock.now())
 
-        let northPlot = try XCTUnwrap(state.world.plots.values.first { $0.coord == GridCoord(x: 14, y: 13) })
-        let southPlot = try XCTUnwrap(state.world.plots.values.first { $0.coord == GridCoord(x: 14, y: 14) })
-        let eastPlot = try XCTUnwrap(state.world.plots.values.first { $0.coord == GridCoord(x: 15, y: 13) })
+        let northPlot = try XCTUnwrap(state.world.plots.values.first { $0.coord == GridCoord(x: 16, y: 14) })
+        let southPlot = try XCTUnwrap(state.world.plots.values.first { $0.coord == GridCoord(x: 16, y: 15) })
+        let eastPlot = try XCTUnwrap(state.world.plots.values.first { $0.coord == GridCoord(x: 17, y: 14) })
 
         let northCrop = try XCTUnwrap(scene.cropNodes[northPlot.id])
         let southCrop = try XCTUnwrap(scene.cropNodes[southPlot.id])

@@ -176,17 +176,17 @@ final class FarmingEngineTests: XCTestCase {
         XCTAssertEqual(state.player.xp, 1)
         XCTAssertEqual(state.player.coins, coinsBefore + 100)
         XCTAssertEqual(state.player.gems, gemsBefore + 3)
-        XCTAssertEqual(state.world.availablePlotsToPlace, 2)
+        XCTAssertEqual(state.world.availablePlotsToPlace, 6)
         XCTAssertTrue(outcome.events.contains(.leveledUp(newLevel: 2, rewardCoins: 100, rewardGems: 3, addedPlots: 2)))
 
         // Now Corn (Lv 2) should be buyable!
         _ = try GameEngine.apply(.buySeed(cropId: "corn", quantity: 1), to: &state, catalog: catalog, now: clock.now()).get()
 
-        // Place one of the 2 newly unlocked plots on an open unlocked tile
+        // Place one of the newly unlocked plots on an open unlocked tile
         let newCoord = GridCoord(x: 18, y: 14)
         _ = try GameEngine.apply(.placeNewPlot(at: newCoord), to: &state, catalog: catalog, now: clock.now()).get()
-        XCTAssertEqual(state.world.plots.count, 7)
-        XCTAssertEqual(state.world.availablePlotsToPlace, 1)
+        XCTAssertEqual(state.world.plots.count, 3)
+        XCTAssertEqual(state.world.availablePlotsToPlace, 5)
 
         // Cannot place on the same occupied tile
         let dup = GameEngine.apply(.placeNewPlot(at: newCoord), to: &state, catalog: catalog, now: clock.now())

@@ -54,6 +54,15 @@ public enum GameEngine {
         case .movePlot(let plotId, let coord):
             result = FarmingEngine.movePlot(plotId: plotId, to: coord, state: &working, catalog: catalog)
 
+        case .tillTile(let coord):
+            result = TerrainEngine.tillTile(at: coord, state: &working, catalog: catalog)
+
+        case .untillPlot(let plotId):
+            result = TerrainEngine.untillPlot(plotId: plotId, state: &working)
+
+        case .clearObstacle(let obstacleId, let tool):
+            result = TerrainEngine.clearObstacle(obstacleId: obstacleId, tool: tool, state: &working, catalog: catalog)
+
         case .buildAnimalPen(let animalId, let origin):
             result = AnimalEngine.buildPen(animalId: animalId, origin: origin, state: &working, catalog: catalog)
 

@@ -9,6 +9,9 @@ public enum FarmCommand: Equatable, Sendable {
     case speedUpPlot(plotId: UUID)
     case placeNewPlot(at: GridCoord)
     case movePlot(plotId: UUID, to: GridCoord)
+    case tillTile(at: GridCoord)
+    case untillPlot(plotId: UUID)
+    case clearObstacle(obstacleId: UUID, tool: ClearingToolKind)
 
     // Animals
     case buildAnimalPen(animalId: String, origin: GridCoord)

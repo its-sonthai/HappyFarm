@@ -47,32 +47,63 @@ enum CozyArtworkFactory {
         makeSprite(named: "path_cobble_tile", targetWidth: projection.tileWidth * 1.12)
     }
 
+    /// Hand-painted isometric terrain tiles cleanly aligned to the unified 2:1 isometric grid.
+    static func makeTerrainTile(type: TerrainType, projection: IsometricProjection) -> SKNode? {
+        let width = projection.tileWidth * 1.04
+        switch type {
+        case .stoneGround:
+            return makeSprite(named: "tile_stone_ground", targetWidth: width)
+        case .wildGrass:
+            return makeSprite(named: "tile_wild_grass", targetWidth: width)
+        case .dirt:
+            return makeSprite(named: "tile_natural_dirt", targetWidth: width)
+        case .naturalPath:
+            return makeSprite(named: "path_cobble_tile", targetWidth: projection.tileWidth * 1.08)
+        case .grass, .tilledSoil:
+            return nil
+        }
+    }
+
+    static func makeNaturalObstacleNode(kind: NaturalObstacleKind) -> SKNode {
+        switch kind {
+        case .boulder:
+            return makePropSprite(named: "prop_rocks", targetWidth: 68, anchorY: 0.24)
+        case .wildBush:
+            return makePropSprite(named: "prop_berry_bush", targetWidth: 66, anchorY: 0.22)
+        case .oldTree:
+            return makePropSprite(named: "prop_oak_tree", targetWidth: 112, anchorY: 0.16)
+        case .log:
+            return makePropSprite(named: "prop_fallen_log", targetWidth: 74, anchorY: 0.24)
+        }
+    }
+
     static func makeFarmhouseNode() -> SKNode {
         let root = SKNode()
-        let shadow = makeContactShadow(width: 248, height: 118, alpha: 0.44)
-        shadow.position = CGPoint(x: 4, y: -48)
+        let shadow = makeContactShadow(width: 204, height: 96, alpha: 0.42)
+        shadow.position = CGPoint(x: 2, y: -26)
         root.addChild(shadow)
 
-        let house = makeSprite(named: "landmark_farmhouse", targetWidth: 268)
-        house.anchorPoint = CGPoint(x: 0.5, y: 0.26)
-        house.position = CGPoint(x: 0, y: -36)
+        // Sized cleanly to sit strictly within its 3x3 farmhouseRect + stone courtyard without overlapping crops!
+        let house = makeSprite(named: "landmark_farmhouse", targetWidth: 214)
+        house.anchorPoint = CGPoint(x: 0.5, y: 0.22)
+        house.position = CGPoint(x: 0, y: -18)
         root.addChild(house)
 
-        let puff = makeSprite(named: "fx_puff", targetWidth: 20)
-        puff.position = CGPoint(x: -66, y: 140)
+        let puff = makeSprite(named: "fx_puff", targetWidth: 18)
+        puff.position = CGPoint(x: -52, y: 122)
         puff.alpha = 0
         root.addChild(puff)
 
         let puffCycle = SKAction.repeatForever(
             SKAction.sequence([
                 SKAction.group([
-                    SKAction.move(to: CGPoint(x: -66, y: 140), duration: 0),
+                    SKAction.move(to: CGPoint(x: -52, y: 122), duration: 0),
                     SKAction.scale(to: 0.55, duration: 0),
                     SKAction.fadeAlpha(to: 0.78, duration: 0.25)
                 ]),
                 SKAction.group([
-                    SKAction.moveBy(x: 18, y: 44, duration: 2.3),
-                    SKAction.scale(to: 1.9, duration: 2.3),
+                    SKAction.moveBy(x: 16, y: 38, duration: 2.3),
+                    SKAction.scale(to: 1.8, duration: 2.3),
                     SKAction.fadeOut(withDuration: 2.3)
                 ]),
                 SKAction.wait(forDuration: 0.8)

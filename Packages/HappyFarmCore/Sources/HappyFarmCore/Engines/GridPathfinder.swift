@@ -103,8 +103,14 @@ public enum GridPathfinder {
 
         addRect(catalog.world.farmhouseRect)
         addRect(catalog.world.orderBoardRect)
+        addRect(WorldLayoutQueries.storageBarnRect)
+        addRect(WorldLayoutQueries.marketStallRect)
         for rect in extraBlockedRects {
             addRect(rect)
+        }
+
+        for obs in state.world.naturalObstacles.values {
+            blocked.insert(obs.coord)
         }
 
         for pen in state.world.pens.values {

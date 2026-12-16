@@ -791,6 +791,15 @@ public struct MainFarmView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .bottom, spacing: isRegularWidth ? 12 : 8) {
                     WoodenPedestalItem(
+                        artName: "ui_tool_hoe",
+                        countText: language == .vi ? "Cuốc" : "Hoe",
+                        isSelected: activeTool == .hoe,
+                        badgeCount: state.world.availablePlotsToPlace
+                    ) {
+                        onSelectTool(activeTool == .hoe ? .inspect : .hoe)
+                    }
+
+                    WoodenPedestalItem(
                         artName: "ui_water_can",
                         countText: language == .vi ? "Tưới" : "Water",
                         isSelected: activeTool == .water,
@@ -806,6 +815,30 @@ public struct MainFarmView: View {
                         badgeCount: plotsReadyToHarvest
                     ) {
                         onSelectTool(activeTool == .harvest ? .inspect : .harvest)
+                    }
+
+                    WoodenPedestalItem(
+                        artName: "ui_tool_axe",
+                        countText: language == .vi ? "Rìu" : "Axe",
+                        isSelected: activeTool == .axe
+                    ) {
+                        onSelectTool(activeTool == .axe ? .inspect : .axe)
+                    }
+
+                    WoodenPedestalItem(
+                        artName: "ui_tool_pickaxe",
+                        countText: language == .vi ? "C.Chim" : "Pick",
+                        isSelected: activeTool == .pickaxe
+                    ) {
+                        onSelectTool(activeTool == .pickaxe ? .inspect : .pickaxe)
+                    }
+
+                    WoodenPedestalItem(
+                        artName: "ui_tool_shovel",
+                        countText: language == .vi ? "Xẻng" : "Shovel",
+                        isSelected: activeTool == .shovel
+                    ) {
+                        onSelectTool(activeTool == .shovel ? .inspect : .shovel)
                     }
 
                     ForEach(catalog.crops.filter { state.player.level >= $0.unlockLevel }) { crop in

@@ -33,7 +33,8 @@ final class HappyFarmIntegrationTests: XCTestCase {
 
         let store = GameStore(catalog: catalog, repository: repo, clock: clock)
         XCTAssertEqual(store.state.player.level, 1)
-        XCTAssertEqual(store.state.world.plots.count, 6)
+        XCTAssertEqual(store.state.world.plots.count, 2)
+        XCTAssertEqual(store.state.world.availablePlotsToPlace, 4)
 
         // Buy 2 more Wheat seeds so we have 6 total
         XCTAssertNoThrow(try store.dispatch(.buySeed(cropId: "wheat", quantity: 2)).get())

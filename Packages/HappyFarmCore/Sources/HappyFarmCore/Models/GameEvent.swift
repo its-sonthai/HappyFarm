@@ -34,6 +34,10 @@ public enum GameEvent: Equatable, Sendable {
     case companionPetSelected(petId: String)
     case companionPetDeselected
     case companionPetted(petId: String, affection: Int)
+
+    case tileTilled(plotId: UUID, coord: GridCoord)
+    case plotUntilled(coord: GridCoord)
+    case obstacleCleared(obstacleId: UUID, kind: NaturalObstacleKind, coord: GridCoord, materialId: String, materialAmount: Int, coinsEarned: Int)
 }
 
 public struct CommandOutcome: Equatable, Sendable {
