@@ -64,20 +64,23 @@ public final class GameStore {
         let now = clock.now()
         self.currentTime = now
 
+        let initialState: FarmState
+        let initialOfflineSummary: OfflineProgressSummary?
         if var loaded = try? repository.load() {
             let summary = OfflineSimulator.simulateOfflineReturn(state: &loaded, catalog: catalog, now: now)
-            self.state = loaded
-            if summary.hasNotableProgress {
-                self.offlineSummary = summary
-            }
+            initialState = loaded
+            initialOfflineSummary = summary.hasNotableProgress ? summary : nil
         } else {
-            self.state = InitialFarmStateFactory.makeInitialState(
+            initialState = InitialFarmStateFactory.makeInitialState(
                 catalog: catalog,
                 now: now,
                 language: AppLanguage.systemDefault()
             )
-            try? repository.save(self.state, at: now)
+            initialOfflineSummary = nil
+            try? repository.save(initialState, at: now)
         }
+        self.state = initialState
+        self.offlineSummary = initialOfflineSummary
 
         self.scene = FarmScene(size: CGSize(width: 390, height: 844))
         self.scene.sync(state: self.state, catalog: self.catalog, now: now)
