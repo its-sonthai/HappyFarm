@@ -64,7 +64,8 @@ final class AnimationAndSceneIntegrationTests: XCTestCase {
             XCTAssertEqual(cropNode.growthStage, expectedStage, "Wrong stage at elapsed=\(elapsed)s")
             XCTAssertEqual(cropNode.activeCropSpriteCount, 1, "Only 1 crop sprite must ever be active")
             XCTAssertTrue(cropNode.cropSprite === persistentSprite, "Must never create a new crop sprite on stage change")
-            XCTAssertEqual(cropNode.cropSprite.anchorPoint, CGPoint(x: 0.5, y: 0.18))
+            XCTAssertEqual(cropNode.cropSprite.anchorPoint.x, 0.5, accuracy: 0.001)
+            XCTAssertEqual(cropNode.cropSprite.anchorPoint.y, 0.18, accuracy: 0.001)
 
             let tex = try XCTUnwrap(cropNode.currentTexture)
             XCTAssertEqual(tex.size(), CGSize(width: 192, height: 192), "All crop stages must share uniform canvas dimensions")
@@ -144,8 +145,10 @@ final class AnimationAndSceneIntegrationTests: XCTestCase {
             XCTAssertEqual(cow.animationState, animState)
             XCTAssertNotNil(chicken.currentTexture)
             XCTAssertNotNil(cow.currentTexture)
-            XCTAssertEqual(chicken.bodySprite.anchorPoint, CGPoint(x: 0.5, y: 0.125))
-            XCTAssertEqual(cow.bodySprite.anchorPoint, CGPoint(x: 0.5, y: 0.125))
+            XCTAssertEqual(chicken.bodySprite.anchorPoint.x, 0.5, accuracy: 0.001)
+            XCTAssertEqual(chicken.bodySprite.anchorPoint.y, 0.125, accuracy: 0.001)
+            XCTAssertEqual(cow.bodySprite.anchorPoint.x, 0.5, accuracy: 0.001)
+            XCTAssertEqual(cow.bodySprite.anchorPoint.y, 0.125, accuracy: 0.001)
         }
     }
 
