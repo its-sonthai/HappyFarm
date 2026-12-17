@@ -67,15 +67,22 @@ public struct TesterModeSheet: View {
         case gameplay = 5
         case data = 6
 
-        var title: String {
-            switch self {
-            case .level: return "Level"
-            case .economy: return "Economy"
-            case .time: return "Time"
-            case .world: return "World"
-            case .weather: return "Weather"
-            case .gameplay: return "Gameplay"
-            case .data: return "Data"
+        func title(language: AppLanguage) -> String {
+            switch (self, language) {
+            case (.level, .vi): return "Cấp độ"
+            case (.level, .en): return "Level"
+            case (.economy, .vi): return "Kinh tế"
+            case (.economy, .en): return "Economy"
+            case (.time, .vi): return "Thời gian"
+            case (.time, .en): return "Time"
+            case (.world, .vi): return "Bản đồ"
+            case (.world, .en): return "World"
+            case (.weather, .vi): return "Thời tiết"
+            case (.weather, .en): return "Weather"
+            case (.gameplay, .vi): return "Lối chơi"
+            case (.gameplay, .en): return "Gameplay"
+            case (.data, .vi): return "Dữ liệu"
+            case (.data, .en): return "Data"
             }
         }
     }
@@ -194,8 +201,14 @@ public struct TesterModeSheet: View {
         self._customLevelDraft = State(initialValue: Double(state.player.level))
     }
 
+    private var language: AppLanguage { state.player.language }
+    private var isVi: Bool { language == .vi }
     private var primaryText: Color { CozyTheme.primaryText }
     private var secondaryText: Color { CozyTheme.secondaryText }
+
+    private func t(_ vi: String, _ en: String) -> String {
+        isVi ? vi : en
+    }
 
     public var body: some View {
         NavigationStack {
@@ -220,28 +233,49 @@ public struct TesterModeSheet: View {
                 }
             }
             .background(CozyTheme.settingsBackground.ignoresSafeArea())
-            .navigationTitle("Tester Mode (DEBUG)")
+            .navigationTitle(t("Chế Độ Test (DEBUG)", "Tester Mode (DEBUG)"))
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { onClose() }
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundStyle(primaryText)
+                    Button {
+                        CozyHaptics.lightTap()
+                        onClose()
+                    } label: {
+                        Text(t("Đóng", "Close"))
+                            .font(.system(size: 14, weight: .heavy, design: .rounded))
+                            .foregroundStyle(primaryText)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(CozyTheme.settingsCard)
+                            .clipShape(Capsule())
+                            .overlay(Capsule().stroke(CozyTheme.cardBorder, lineWidth: 1.2))
+                    }
                 }
             }
-            .alert("Reset Test Data?", isPresented: $showResetConfirm) {
-                Button("Cancel", role: .cancel) {}
-                Button("Reset", role: .destructive) { onResetTestData() }
+            .alert(t("Đặt lại dữ liệu Test?", "Reset Test Data?"), isPresented: $showResetConfirm) {
+                Button(t("Hủy", "Cancel"), role: .cancel) {}
+                Button(t("Đặt lại", "Reset"), role: .destructive) { onResetTestData() }
             } message: {
-                Text("Resets the isolated test state back to Level 1 defaults. Production SwiftData save is protected.")
+                Text(
+                    t(
+                        "Đặt lại trạng thái Sandbox về Cấp 1 mặc định. Dữ liệu lưu thật của người chơi không bị ảnh hưởng.",
+                        "Resets the isolated test state back to Level 1 defaults. Production SwiftData save is protected."
+                    )
+                )
             }
-            .alert("Restore Default Game State?", isPresented: $showRestoreDefaultConfirm) {
-                Button("Cancel", role: .cancel) {}
-                Button("Restore Defaults", role: .destructive) {
+            .alert(t("Khôi phục trạng thái mặc định?", "Restore Default Game State?"), isPresented: $showRestoreDefaultConfirm) {
+                Button(t("Hủy", "Cancel"), role: .cancel) {}
+                Button(t("Khôi phục mặc định", "Restore Defaults"), role: .destructive) {
                     onRestoreDefaultState()
                     onClose()
                 }
             } message: {
-                Text("Exits test sandbox and resets the farm back to a fresh Level 1 starter village.")
+                Text(
+                    t(
+                        "Thoát chế độ Sandbox và đặt lại toàn bộ nông trại về làng khởi đầu Cấp 1.",
+                        "Exits test sandbox and resets the farm back to a fresh Level 1 starter village."
+                    )
+                )
             }
         }
         .preferredColorScheme(.light)
@@ -257,7 +291,7 @@ public struct TesterModeSheet: View {
                         CozyHaptics.lightTap()
                         selectedTab = tab
                     } label: {
-                        Text(tab.title)
+                        Text(tab.title(language: language))
                             .font(.system(size: 12, weight: .heavy, design: .rounded))
                             .foregroundStyle(isSelected ? .white : primaryText)
                             .padding(.horizontal, 12)
@@ -281,13 +315,23 @@ public struct TesterModeSheet: View {
     private var sandboxBanner: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(isSandboxActive ? "TEST SANDBOX ACTIVE — REAL SAVE PROTECTED" : "TEST MODE READY (AUTO-SANDBOX ON ACTION)")
-                    .font(.system(size: 11, weight: .black, design: .rounded))
-                    .foregroundStyle(isSandboxActive ? CozyTheme.accentGreen : Color(hex: "#B54A28"))
                 Text(
                     isSandboxActive
-                        ? "All cheats mutate live game state in memory; toggle OFF anytime to restore your real farm."
-                        : "Running any tester control automatically isolates changes from your production save."
+                        ? t("SANDBOX ĐANG BẬT — SAVE THẬT ĐƯỢC BẢO VỆ", "TEST SANDBOX ACTIVE — REAL SAVE PROTECTED")
+                        : t("CHẾ ĐỘ TEST SẴN SÀNG (TỰ BẬT SANDBOX KHI DÙNG)", "TEST MODE READY (AUTO-SANDBOX ON ACTION)")
+                )
+                .font(.system(size: 11, weight: .black, design: .rounded))
+                .foregroundStyle(isSandboxActive ? CozyTheme.accentGreen : Color(hex: "#B54A28"))
+                Text(
+                    isSandboxActive
+                        ? t(
+                            "Mọi thay đổi test chạy trong bộ nhớ tạm; tắt công tắc để quay lại nông trại thật.",
+                            "All cheats mutate live game state in memory; toggle OFF anytime to restore your real farm."
+                        )
+                        : t(
+                            "Khi bấm bất kỳ lệnh test nào, game tự động tách riêng để không làm hỏng dữ liệu thật.",
+                            "Running any tester control automatically isolates changes from your production save."
+                        )
                 )
                 .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                 .foregroundStyle(secondaryText)
@@ -305,73 +349,94 @@ public struct TesterModeSheet: View {
     }
 
     private var levelSection: some View {
-        testerCard(title: "Level & Unlock Control") {
-            Text("Current Level: \(state.player.level) / \(catalog.maxLevel)  •  XP: \(state.player.xp)")
-                .font(.system(size: 13, weight: .heavy, design: .rounded))
-                .foregroundStyle(primaryText)
+        testerCard(title: t("Điều Khiển Cấp Độ & Mở Khóa", "Level & Unlock Control")) {
+            Text(
+                t(
+                    "Cấp hiện tại: \(state.player.level) / \(catalog.maxLevel)  •  XP: \(state.player.xp)",
+                    "Current Level: \(state.player.level) / \(catalog.maxLevel)  •  XP: \(state.player.xp)"
+                )
+            )
+            .font(.system(size: 13, weight: .heavy, design: .rounded))
+            .foregroundStyle(primaryText)
 
             HStack(spacing: 8) {
-                CozyGlossyActionButton(title: "+1 Level", palette: .leafGreen) { onAddLevels(1) }
-                CozyGlossyActionButton(title: "+5 Levels", palette: .leafGreen) { onAddLevels(5) }
-                CozyGlossyActionButton(title: "+10 Levels", palette: .leafGreen) { onAddLevels(10) }
+                CozyGlossyActionButton(title: t("+1 Cấp", "+1 Level"), palette: .leafGreen) { onAddLevels(1) }
+                CozyGlossyActionButton(title: t("+5 Cấp", "+5 Levels"), palette: .leafGreen) { onAddLevels(5) }
+                CozyGlossyActionButton(title: t("+10 Cấp", "+10 Levels"), palette: .leafGreen) { onAddLevels(10) }
             }
 
             HStack(spacing: 10) {
-                Text("Custom: Lv \(Int(customLevelDraft))")
+                Text(t("Tùy chỉnh: Cấp \(Int(customLevelDraft))", "Custom: Lv \(Int(customLevelDraft))"))
                     .font(.system(size: 12.5, weight: .bold, design: .rounded))
                     .foregroundStyle(primaryText)
                 Slider(value: $customLevelDraft, in: 1...Double(catalog.maxLevel), step: 1)
                     .tint(CozyTheme.accentGreen)
-                CozyGlossyActionButton(title: "Set Level", palette: .skyBlue) { onSetLevel(Int(customLevelDraft)) }
+                CozyGlossyActionButton(title: t("Đặt cấp", "Set Level"), palette: .skyBlue) { onSetLevel(Int(customLevelDraft)) }
             }
 
             Divider()
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                CozyGlossyActionButton(title: "Unlock All Levels", palette: .honeyAmber) { onUnlockAllLevels() }
-                CozyGlossyActionButton(title: "Unlock All Buildings", palette: .honeyAmber) { onUnlockAllBuildings() }
-                CozyGlossyActionButton(title: "Unlock All Crops", palette: .leafGreen) { onUnlockAllCrops() }
-                CozyGlossyActionButton(title: "Unlock All Animals", palette: .skyBlue) { onUnlockAllAnimals() }
+                CozyGlossyActionButton(title: t("Mở hết Cấp độ", "Unlock All Levels"), palette: .honeyAmber) { onUnlockAllLevels() }
+                CozyGlossyActionButton(title: t("Mở hết Công trình", "Unlock All Buildings"), palette: .honeyAmber) { onUnlockAllBuildings() }
+                CozyGlossyActionButton(title: t("Mở hết Cây trồng", "Unlock All Crops"), palette: .leafGreen) { onUnlockAllCrops() }
+                CozyGlossyActionButton(title: t("Mở hết Vật nuôi", "Unlock All Animals"), palette: .skyBlue) { onUnlockAllAnimals() }
             }
 
-            CozyGlossyActionButton(title: "Unlock Everything (Lv 30 + Land + Pets + Inventory)", palette: .honeyAmber) {
+            CozyGlossyActionButton(
+                title: t("Mở Khóa Tất Cả (Cấp 30 + Đất + Thú cưng + Kho)", "Unlock Everything (Lv 30 + Land + Pets + Inventory)"),
+                palette: .honeyAmber
+            ) {
                 onUnlockAllContent()
             }
         }
     }
 
     private var economySection: some View {
-        testerCard(title: "Economy & Inventory Control") {
-            Text("Coins: \(state.player.coins)  •  Gems: \(state.player.gems)")
-                .font(.system(size: 13, weight: .heavy, design: .rounded))
-                .foregroundStyle(primaryText)
+        testerCard(title: t("Điều Khiển Kinh Tế & Kho Đồ", "Economy & Inventory Control")) {
+            Text(
+                t(
+                    "Xu: \(state.player.coins)  •  Kim cương: \(state.player.gems)",
+                    "Coins: \(state.player.coins)  •  Gems: \(state.player.gems)"
+                )
+            )
+            .font(.system(size: 13, weight: .heavy, design: .rounded))
+            .foregroundStyle(primaryText)
 
             HStack(spacing: 8) {
-                CozyGlossyActionButton(title: "+1,000 Coins", palette: .honeyAmber) { onAddCoins(1_000) }
-                CozyGlossyActionButton(title: "+10,000 Coins", palette: .honeyAmber) { onAddCoins(10_000) }
-                CozyGlossyActionButton(title: "+100,000 Coins", palette: .honeyAmber) { onAddCoins(100_000) }
+                CozyGlossyActionButton(title: t("+1.000 Xu", "+1,000 Coins"), palette: .honeyAmber) { onAddCoins(1_000) }
+                CozyGlossyActionButton(title: t("+10.000 Xu", "+10,000 Coins"), palette: .honeyAmber) { onAddCoins(10_000) }
+                CozyGlossyActionButton(title: t("+100.000 Xu", "+100,000 Coins"), palette: .honeyAmber) { onAddCoins(100_000) }
             }
 
             HStack(spacing: 8) {
-                CozyGlossyActionButton(title: "+100 Gems", palette: .skyBlue) { onAddGems(100) }
-                CozyGlossyActionButton(title: "+1,000 Gems", palette: .skyBlue) { onAddGems(1_000) }
+                CozyGlossyActionButton(title: t("+100 Kim cương", "+100 Gems"), palette: .skyBlue) { onAddGems(100) }
+                CozyGlossyActionButton(title: t("+1.000 Kim cương", "+1,000 Gems"), palette: .skyBlue) { onAddGems(1_000) }
             }
 
             HStack(spacing: 8) {
-                CozyGlossyActionButton(title: "Add All Seeds", palette: .leafGreen) { onAddAllSeeds() }
-                CozyGlossyActionButton(title: "Add All Materials", palette: .leafGreen) { onAddAllMaterials() }
-                CozyGlossyActionButton(title: "Add All Products", palette: .leafGreen) { onAddAllProducts() }
+                CozyGlossyActionButton(title: t("Thêm mọi Hạt", "Add All Seeds"), palette: .leafGreen) { onAddAllSeeds() }
+                CozyGlossyActionButton(title: t("Thêm Nguyên liệu", "Add All Materials"), palette: .leafGreen) { onAddAllMaterials() }
+                CozyGlossyActionButton(title: t("Thêm Sản phẩm", "Add All Products"), palette: .leafGreen) { onAddAllProducts() }
             }
 
-            CozyGlossyActionButton(title: "Fill Full Inventory & Decorations", palette: .honeyAmber) { onFillInventory() }
+            CozyGlossyActionButton(
+                title: t("Làm Đầy Toàn Bộ Kho & Đồ Trang Trí", "Fill Full Inventory & Decorations"),
+                palette: .honeyAmber
+            ) { onFillInventory() }
         }
     }
 
     private var timeSection: some View {
-        testerCard(title: "Game Clock & Timers") {
-            Text("Clock Speed: \(isTimePaused ? "PAUSED" : "\(Int(timeScale))x")")
-                .font(.system(size: 13, weight: .heavy, design: .rounded))
-                .foregroundStyle(primaryText)
+        testerCard(title: t("Đồng Hồ Game & Bộ Đếm Thời Gian", "Game Clock & Timers")) {
+            Text(
+                t(
+                    "Tốc độ thời gian: \(isTimePaused ? "TẠM DỪNG" : "\(Int(timeScale))x")",
+                    "Clock Speed: \(isTimePaused ? "PAUSED" : "\(Int(timeScale))x")"
+                )
+            )
+            .font(.system(size: 13, weight: .heavy, design: .rounded))
+            .foregroundStyle(primaryText)
 
             HStack(spacing: 6) {
                 ForEach([1.0, 2.0, 5.0, 10.0, 50.0], id: \.self) { mult in
@@ -382,97 +447,105 @@ public struct TesterModeSheet: View {
                         onSetTimeScale(mult)
                     }
                 }
-                CozyGlossyActionButton(title: isTimePaused ? "Resume" : "Pause", palette: .softCoral) {
+                CozyGlossyActionButton(
+                    title: isTimePaused ? t("Tiếp tục", "Resume") : t("Tạm dừng", "Pause"),
+                    palette: .softCoral
+                ) {
                     onTogglePauseTime()
                 }
             }
 
             HStack(spacing: 8) {
-                CozyGlossyActionButton(title: "Instant Crop Growth", palette: .leafGreen) { onInstantCrops() }
-                CozyGlossyActionButton(title: "Instant Production", palette: .honeyAmber) { onInstantProduction() }
-                CozyGlossyActionButton(title: "Complete All Timers", palette: .skyBlue) { onCompleteAllTimers() }
+                CozyGlossyActionButton(title: t("Cây chín ngay", "Instant Crop Growth"), palette: .leafGreen) { onInstantCrops() }
+                CozyGlossyActionButton(title: t("Xưởng xong ngay", "Instant Production"), palette: .honeyAmber) { onInstantProduction() }
+                CozyGlossyActionButton(title: t("Xong mọi hẹn giờ", "Complete All Timers"), palette: .skyBlue) { onCompleteAllTimers() }
             }
         }
     }
 
     private var worldSection: some View {
-        testerCard(title: "World & Debug Overlays") {
+        testerCard(title: t("Bản Đồ & Lớp Hiển Thị Debug", "World & Debug Overlays")) {
             HStack(spacing: 8) {
-                CozyGlossyActionButton(title: "Unlock All Land", palette: .leafGreen) { onUnlockAllLand() }
-                CozyGlossyActionButton(title: "Clear Obstacles", palette: .honeyAmber) { onClearObstacles() }
-                CozyGlossyActionButton(title: "Fill Plots", palette: .skyBlue) { onFillTerrain() }
+                CozyGlossyActionButton(title: t("Mở hết Đất", "Unlock All Land"), palette: .leafGreen) { onUnlockAllLand() }
+                CozyGlossyActionButton(title: t("Dọn Vật cản", "Clear Obstacles"), palette: .honeyAmber) { onClearObstacles() }
+                CozyGlossyActionButton(title: t("Xới nhanh Ô đất", "Fill Plots"), palette: .skyBlue) { onFillTerrain() }
             }
 
             HStack(spacing: 8) {
-                CozyGlossyActionButton(title: "Enable Build Mode", palette: .leafGreen) {
+                CozyGlossyActionButton(title: t("Mở Chế độ Xây dựng", "Enable Build Mode"), palette: .leafGreen) {
                     onEnableBuildMode()
                     onClose()
                 }
-                CozyGlossyActionButton(title: "Reset Land", palette: .softCoral) { onResetLand() }
+                CozyGlossyActionButton(title: t("Đặt lại Đất", "Reset Land"), palette: .softCoral) { onResetLand() }
             }
 
             Divider()
 
-            Text("Visual Debug Overlays")
+            Text(t("Lớp Gỡ Lỗi Trực Quan (Debug Overlays)", "Visual Debug Overlays"))
                 .font(.system(size: 13, weight: .heavy, design: .rounded))
                 .foregroundStyle(primaryText)
 
-            overlayToggle("Show Grid", keyPath: \.showGridOverlay)
-            overlayToggle("Show Collision Boxes", keyPath: \.showCollisionBoxes)
-            overlayToggle("Show Object Occupancy", keyPath: \.showOccupancyMap)
-            overlayToggle("Show Navigation Paths", keyPath: \.showNavigationPaths)
-            overlayToggle("Show Entity Coordinates", keyPath: \.showEntityPositions)
+            overlayToggle(t("Hiển thị lưới ô Isometric (Grid)", "Show Grid"), keyPath: \.showGridOverlay)
+            overlayToggle(t("Hiển thị khung va chạm (Collision)", "Show Collision Boxes"), keyPath: \.showCollisionBoxes)
+            overlayToggle(t("Hiển thị vùng chiếm dụng (Occupancy)", "Show Object Occupancy"), keyPath: \.showOccupancyMap)
+            overlayToggle(t("Hiển thị đường dẫn A* (Navigation)", "Show Navigation Paths"), keyPath: \.showNavigationPaths)
+            overlayToggle(t("Hiển thị tọa độ thực thể (Entities)", "Show Entity Coordinates"), keyPath: \.showEntityPositions)
         }
     }
 
     private var weatherSection: some View {
-        testerCard(title: "Weather & Atmosphere Testing") {
-            Text("Active: \(currentWeather.localizedTitle(language: .en))  •  \(currentTimeOfDay.localizedTitle(language: .en))")
-                .font(.system(size: 13, weight: .heavy, design: .rounded))
-                .foregroundStyle(primaryText)
+        testerCard(title: t("Kiểm Thử Thời Tiết & Bầu Không Khí", "Weather & Atmosphere Testing")) {
+            Text(
+                t(
+                    "Đang chạy: \(currentWeather.localizedTitle(language: .vi))  •  \(currentTimeOfDay.localizedTitle(language: .vi))",
+                    "Active: \(currentWeather.localizedTitle(language: .en))  •  \(currentTimeOfDay.localizedTitle(language: .en))"
+                )
+            )
+            .font(.system(size: 13, weight: .heavy, design: .rounded))
+            .foregroundStyle(primaryText)
 
-            Text("Force Weather (bypasses progression)")
+            Text(t("Ép Thời Tiết Ngay (bỏ qua giới hạn tiến trình)", "Force Weather (bypasses progression)"))
                 .font(.system(size: 12, weight: .bold, design: .rounded))
                 .foregroundStyle(secondaryText)
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                CozyGlossyActionButton(title: "Force Sunny", palette: currentWeather == .sunny ? .leafGreen : .honeyAmber) {
+                CozyGlossyActionButton(title: t("Ép Nắng đẹp", "Force Sunny"), palette: currentWeather == .sunny ? .leafGreen : .honeyAmber) {
                     onForceWeather(.sunny)
                 }
-                CozyGlossyActionButton(title: "Force Rainy", palette: currentWeather == .rainy ? .leafGreen : .skyBlue) {
+                CozyGlossyActionButton(title: t("Ép Mưa nhẹ", "Force Rainy"), palette: currentWeather == .rainy ? .leafGreen : .skyBlue) {
                     onForceWeather(.rainy)
                 }
-                CozyGlossyActionButton(title: "Force Storm", palette: currentWeather == .storm ? .leafGreen : .softCoral) {
+                CozyGlossyActionButton(title: t("Ép Bão sấm", "Force Storm"), palette: currentWeather == .storm ? .leafGreen : .softCoral) {
                     onForceWeather(.storm)
                 }
-                CozyGlossyActionButton(title: "Force Fog", palette: currentWeather == .foggy ? .leafGreen : .skyBlue) {
+                CozyGlossyActionButton(title: t("Ép Sương mù", "Force Fog"), palette: currentWeather == .foggy ? .leafGreen : .skyBlue) {
                     onForceWeather(.foggy)
                 }
-                CozyGlossyActionButton(title: "Force Snow", palette: currentWeather == .snowy ? .leafGreen : .skyBlue) {
+                CozyGlossyActionButton(title: t("Ép Tuyết rơi", "Force Snow"), palette: currentWeather == .snowy ? .leafGreen : .skyBlue) {
                     onForceWeather(.snowy)
                 }
-                CozyGlossyActionButton(title: "Heavy Rain", palette: currentWeather == .heavyRain ? .leafGreen : .skyBlue) {
+                CozyGlossyActionButton(title: t("Ép Mưa lớn", "Heavy Rain"), palette: currentWeather == .heavyRain ? .leafGreen : .skyBlue) {
                     onForceWeather(.heavyRain)
                 }
             }
 
             Divider()
 
-            Text("Force Time of Day")
+            Text(t("Ép Thời Gian Trong Ngày", "Force Time of Day"))
                 .font(.system(size: 12, weight: .bold, design: .rounded))
                 .foregroundStyle(secondaryText)
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                CozyGlossyActionButton(title: "Sunrise", palette: currentTimeOfDay == .sunrise ? .leafGreen : .honeyAmber) {
+                CozyGlossyActionButton(title: t("Bình minh", "Sunrise"), palette: currentTimeOfDay == .sunrise ? .leafGreen : .honeyAmber) {
                     onForceTimeOfDay(.sunrise)
                 }
-                CozyGlossyActionButton(title: "Noon", palette: currentTimeOfDay == .noon ? .leafGreen : .honeyAmber) {
+                CozyGlossyActionButton(title: t("Giữa trưa", "Noon"), palette: currentTimeOfDay == .noon ? .leafGreen : .honeyAmber) {
                     onForceTimeOfDay(.noon)
                 }
-                CozyGlossyActionButton(title: "Sunset", palette: currentTimeOfDay == .sunset ? .leafGreen : .softCoral) {
+                CozyGlossyActionButton(title: t("Hoàng hôn", "Sunset"), palette: currentTimeOfDay == .sunset ? .leafGreen : .softCoral) {
                     onForceTimeOfDay(.sunset)
                 }
-                CozyGlossyActionButton(title: "Night", palette: currentTimeOfDay == .night ? .leafGreen : .skyBlue) {
+                CozyGlossyActionButton(title: t("Ban đêm", "Night"), palette: currentTimeOfDay == .night ? .leafGreen : .skyBlue) {
                     onForceTimeOfDay(.night)
                 }
             }
@@ -480,14 +553,14 @@ public struct TesterModeSheet: View {
             Divider()
 
             HStack(spacing: 8) {
-                CozyGlossyActionButton(title: "Test Transitions", palette: .leafGreen) {
+                CozyGlossyActionButton(title: t("Thử Chuyển cảnh", "Test Transitions"), palette: .leafGreen) {
                     onTestWeatherTransitions()
                     onClose()
                 }
-                CozyGlossyActionButton(title: "Test Auto Cycle", palette: .skyBlue) {
+                CozyGlossyActionButton(title: t("Thử Chu kỳ Tự động", "Test Auto Cycle"), palette: .skyBlue) {
                     onTestAutoWeatherCycle()
                 }
-                CozyGlossyActionButton(title: "Reset Default", palette: .softCoral) {
+                CozyGlossyActionButton(title: t("Về Mặc định", "Reset Default"), palette: .softCoral) {
                     onResetWeather()
                 }
             }
@@ -495,51 +568,51 @@ public struct TesterModeSheet: View {
     }
 
     private var gameplaySection: some View {
-        testerCard(title: "Gameplay & Companion AI Testing") {
+        testerCard(title: t("Kiểm Thử Lối Chơi & AI Thú Cưng", "Gameplay & Companion AI Testing")) {
             HStack(spacing: 8) {
-                CozyGlossyActionButton(title: "Spawn Animals", palette: .leafGreen) { onSpawnAllAnimals() }
-                CozyGlossyActionButton(title: "Spawn Pets", palette: .honeyAmber) { onUnlockAllPets() }
-                CozyGlossyActionButton(title: "Test Pet AI", palette: .skyBlue) {
+                CozyGlossyActionButton(title: t("Tạo Vật nuôi", "Spawn Animals"), palette: .leafGreen) { onSpawnAllAnimals() }
+                CozyGlossyActionButton(title: t("Mở Thú cưng", "Spawn Pets"), palette: .honeyAmber) { onUnlockAllPets() }
+                CozyGlossyActionButton(title: t("Thử AI Thú cưng", "Test Pet AI"), palette: .skyBlue) {
                     onTestCompanionAI()
                     onClose()
                 }
             }
 
-            Text("Force Crop Growth Stage")
+            Text(t("Ép Giai Đoạn Phát Triển Cây", "Force Crop Growth Stage"))
                 .font(.system(size: 12, weight: .bold, design: .rounded))
                 .foregroundStyle(secondaryText)
 
             HStack(spacing: 6) {
-                CozyGlossyActionButton(title: "Seed", palette: .skyBlue) { onForceCropStage(.seed) }
-                CozyGlossyActionButton(title: "Growing", palette: .leafGreen) { onForceCropStage(.growingMid) }
-                CozyGlossyActionButton(title: "Ready", palette: .honeyAmber) { onForceCropStage(.readyToHarvest) }
-                CozyGlossyActionButton(title: "Empty", palette: .softCoral) { onForceCropStage(.empty) }
+                CozyGlossyActionButton(title: t("Hạt giống", "Seed"), palette: .skyBlue) { onForceCropStage(.seed) }
+                CozyGlossyActionButton(title: t("Đang lớn", "Growing"), palette: .leafGreen) { onForceCropStage(.growingMid) }
+                CozyGlossyActionButton(title: t("Chín rồi", "Ready"), palette: .honeyAmber) { onForceCropStage(.readyToHarvest) }
+                CozyGlossyActionButton(title: t("Đất trống", "Empty"), palette: .softCoral) { onForceCropStage(.empty) }
             }
 
             HStack(spacing: 8) {
-                CozyGlossyActionButton(title: "Complete Quest", palette: .leafGreen) { onCompleteQuest() }
-                CozyGlossyActionButton(title: "Reset Dailies", palette: .honeyAmber) { onResetDailyMissions() }
-                CozyGlossyActionButton(title: "Trigger Rewards", palette: .skyBlue) { onTriggerRewards() }
+                CozyGlossyActionButton(title: t("Xong Nhiệm vụ", "Complete Quest"), palette: .leafGreen) { onCompleteQuest() }
+                CozyGlossyActionButton(title: t("Reset NV Ngày", "Reset Dailies"), palette: .honeyAmber) { onResetDailyMissions() }
+                CozyGlossyActionButton(title: t("Kích hoạt Thưởng", "Trigger Rewards"), palette: .skyBlue) { onTriggerRewards() }
             }
         }
     }
 
     private var dataSection: some View {
-        testerCard(title: "Data Management & Debug Report") {
+        testerCard(title: t("Quản Lý Dữ Liệu Test & Báo Cáo Debug", "Data Management & Debug Report")) {
             HStack(spacing: 8) {
-                CozyGlossyActionButton(title: "Save Current Test State", palette: .leafGreen) {
+                CozyGlossyActionButton(title: t("Lưu Trạng Thái Test", "Save Current Test State"), palette: .leafGreen) {
                     onSaveTestState()
                 }
-                CozyGlossyActionButton(title: "Load Test State", palette: .skyBlue, enabled: hasSavedTestState) {
+                CozyGlossyActionButton(title: t("Tải Lại Bản Test", "Load Test State"), palette: .skyBlue, enabled: hasSavedTestState) {
                     onLoadTestState()
                 }
             }
 
             HStack(spacing: 8) {
-                CozyGlossyActionButton(title: "Reset Test Data", palette: .softCoral) {
+                CozyGlossyActionButton(title: t("Đặt Lại Dữ Liệu Test", "Reset Test Data"), palette: .softCoral) {
                     showResetConfirm = true
                 }
-                CozyGlossyActionButton(title: "Restore Default Game State", palette: .softCoral) {
+                CozyGlossyActionButton(title: t("Khôi Phục Mặc Định", "Restore Default Game State"), palette: .softCoral) {
                     showRestoreDefaultConfirm = true
                 }
             }

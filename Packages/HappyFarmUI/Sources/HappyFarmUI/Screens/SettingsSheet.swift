@@ -722,7 +722,7 @@ public struct SettingsSheet: View {
 
     #if DEBUG
     private var developerSection: some View {
-        settingsCard(title: "Developer / Tester Mode (DEBUG Build)") {
+        settingsCard(title: language == .vi ? "Chế Độ Test / Nhà Phát Triển (DEBUG)" : "Developer / Tester Mode (DEBUG Build)") {
             settingsToggleRow(
                 title: language == .vi ? "Bật chế độ Tester Mode" : "Enable Tester Mode",
                 subtitle: language == .vi

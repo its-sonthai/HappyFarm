@@ -899,12 +899,16 @@ public final class GameStore {
 
     public func setTesterSandbox(enabled: Bool) {
         guard enabled != isTesterSandboxActive else { return }
+        let isVi = state.player.language == .vi
         if enabled {
             persistNow()
             stashedProductionState = state
             isTesterSandboxActive = true
             controllableClock.resetToRealtime()
-            showToast("Tester Sandbox ON (real save protected)", isError: false)
+            showToast(
+                isVi ? "Đã bật Sandbox Test (save thật được bảo vệ)" : "Tester Sandbox ON (real save protected)",
+                isError: false
+            )
         } else {
             isTesterSandboxActive = false
             controllableClock.resetToRealtime()
@@ -915,7 +919,10 @@ public final class GameStore {
             let now = clock.now()
             currentTime = now
             scene.sync(state: state, catalog: catalog, now: now)
-            showToast("Tester Sandbox OFF (real save restored)", isError: false)
+            showToast(
+                isVi ? "Đã tắt Sandbox Test (khôi phục save thật)" : "Tester Sandbox OFF (real save restored)",
+                isError: false
+            )
         }
     }
 
@@ -946,17 +953,22 @@ public final class GameStore {
 
     public func saveCurrentTesterState() {
         if !isTesterSandboxActive { setTesterSandbox(enabled: true) }
+        let isVi = state.player.language == .vi
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         if let data = try? encoder.encode(state) {
             UserDefaults.standard.set(data, forKey: Self.testerSnapshotDefaultsKey)
-            showToast("Saved current test state (isolated from production save)", isError: false)
+            showToast(
+                isVi ? "Đã lưu trạng thái Test (tách biệt khỏi save thật)" : "Saved current test state (isolated from production save)",
+                isError: false
+            )
         }
     }
 
     public func loadSavedTesterState() {
+        let isVi = state.player.language == .vi
         guard let data = UserDefaults.standard.data(forKey: Self.testerSnapshotDefaultsKey) else {
-            showToast("No saved test snapshot yet", isError: true)
+            showToast(isVi ? "Chưa có bản lưu Test nào" : "No saved test snapshot yet", isError: true)
             return
         }
         let decoder = JSONDecoder()
@@ -967,13 +979,14 @@ public final class GameStore {
             let now = clock.now()
             currentTime = now
             scene.sync(state: state, catalog: catalog, now: now)
-            showToast("Loaded saved test state", isError: false)
+            showToast(isVi ? "Đã tải lại trạng thái Test đã lưu" : "Loaded saved test state", isError: false)
         }
     }
 
     public func resetTesterSandboxData() {
         UserDefaults.standard.removeObject(forKey: Self.testerSnapshotDefaultsKey)
         if !isTesterSandboxActive { setTesterSandbox(enabled: true) }
+        let isVi = state.player.language == .vi
         let now = clock.now()
         state = InitialFarmStateFactory.makeInitialState(
             catalog: catalog,
@@ -982,7 +995,7 @@ public final class GameStore {
         )
         scene.sync(state: state, catalog: catalog, now: now)
         scene.centerCameraOnFarm(catalog: catalog)
-        showToast("Test sandbox reset to Level 1", isError: false)
+        showToast(isVi ? "Đã đặt lại Sandbox Test về Cấp 1" : "Test sandbox reset to Level 1", isError: false)
     }
 
     public func restoreDefaultGameState() {
@@ -991,6 +1004,7 @@ public final class GameStore {
     }
 
     public func forceTesterWeather(_ weather: FarmWeather) {
+        let lang = state.player.language
         preferences.environmentEffectsEnabled = true
         preferences.weatherEffectsEnabled = true
         preferences.autoWeatherEnabled = false
@@ -1001,19 +1015,23 @@ public final class GameStore {
         } else {
             CozyAudioService.shared.play(.atmosphereShift)
         }
-        showToast("Forced Weather: \(weather.localizedTitle(language: state.player.language))", isError: false)
+        let name = weather.localizedTitle(language: lang)
+        showToast(lang == .vi ? "Đã ép thời tiết: \(name)" : "Forced Weather: \(name)", isError: false)
     }
 
     public func forceTesterTimeOfDay(_ time: FarmTimeOfDay) {
+        let lang = state.player.language
         preferences.environmentEffectsEnabled = true
         preferences.autoDayNightEnabled = false
         preferences.manualTimeOfDay = time
         syncEnvironmentFromPreferences()
         CozyAudioService.shared.play(.atmosphereShift)
-        showToast("Forced Time: \(time.localizedTitle(language: state.player.language))", isError: false)
+        let name = time.localizedTitle(language: lang)
+        showToast(lang == .vi ? "Đã ép thời gian: \(name)" : "Forced Time: \(name)", isError: false)
     }
 
     public func testWeatherTransitions() {
+        let isVi = state.player.language == .vi
         preferences.environmentEffectsEnabled = true
         preferences.weatherEffectsEnabled = true
         preferences.autoWeatherEnabled = false
@@ -1021,10 +1039,14 @@ public final class GameStore {
         scene.atmosphere.weatherEffectsEnabled = true
         scene.atmosphere.startWeatherTransitionDemo()
         preferences.syncAudioAmbience(activeWeather: scene.atmosphere.weather)
-        showToast("Testing live weather transitions across all 7 states!", isError: false)
+        showToast(
+            isVi ? "Đang chạy thử chuyển cảnh 7 kiểu thời tiết!" : "Testing live weather transitions across all 7 states!",
+            isError: false
+        )
     }
 
     public func testAutomaticWeatherCycle() {
+        let lang = state.player.language
         preferences.environmentEffectsEnabled = true
         preferences.weatherEffectsEnabled = true
         preferences.autoWeatherEnabled = true
@@ -1033,15 +1055,23 @@ public final class GameStore {
         scene.atmosphere.autoWeatherEnabled = true
         let next = scene.atmosphere.advanceAutomaticWeatherCycle()
         preferences.syncAudioAmbience(activeWeather: next)
-        showToast("Auto Weather Cycle -> \(next.localizedTitle(language: state.player.language))", isError: false)
+        let name = next.localizedTitle(language: lang)
+        showToast(
+            lang == .vi ? "Chu kỳ thời tiết tự động → \(name)" : "Auto Weather Cycle -> \(name)",
+            isError: false
+        )
     }
 
     public func resetTesterWeatherToDefault() {
+        let isVi = state.player.language == .vi
         let now = clock.now()
         preferences.resetEnvironmentToDefault(now: now)
         scene.atmosphere.resetToDefaultAtmosphere(now: now)
         syncEnvironmentFromPreferences()
-        showToast("Weather & Atmosphere reset to default", isError: false)
+        showToast(
+            isVi ? "Đã đặt lại Thời tiết & Bầu không khí mặc định" : "Weather & Atmosphere reset to default",
+            isError: false
+        )
     }
 
     public func triggerTesterCompanionAITest() {

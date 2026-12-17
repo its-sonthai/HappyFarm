@@ -908,7 +908,7 @@ public struct MainFarmView: View {
                             Circle()
                                 .fill(isTesterSandboxActive ? Color(hex: "#7CFC00") : Color(hex: "#FFE074"))
                                 .frame(width: 7, height: 7)
-                            Text("TEST MODE")
+                            Text(language == .vi ? "CHẾ ĐỘ TEST" : "TEST MODE")
                                 .font(.system(size: 10, weight: .black, design: .rounded))
                                 .foregroundStyle(.white)
                         }
