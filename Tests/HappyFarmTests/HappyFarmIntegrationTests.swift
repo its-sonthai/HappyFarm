@@ -36,6 +36,14 @@ final class HappyFarmIntegrationTests: XCTestCase {
         XCTAssertEqual(store.state.world.plots.count, 2)
         XCTAssertEqual(store.state.world.availablePlotsToPlace, 4)
 
+        // Till 4 more plots using the Hoe tool so we have 6 tilled soil plots total
+        store.activeTool = .hoe
+        for coord in [GridCoord(x: 16, y: 15), GridCoord(x: 17, y: 15), GridCoord(x: 18, y: 14), GridCoord(x: 18, y: 15)] {
+            store.handleSceneInteraction(.tappedTile(coord))
+        }
+        XCTAssertEqual(store.state.world.plots.count, 6)
+        XCTAssertEqual(store.state.world.availablePlotsToPlace, 0)
+
         // Buy 2 more Wheat seeds so we have 6 total
         XCTAssertNoThrow(try store.dispatch(.buySeed(cropId: "wheat", quantity: 2)).get())
         XCTAssertEqual(store.state.storage.quantity(of: "seed_wheat"), 6)

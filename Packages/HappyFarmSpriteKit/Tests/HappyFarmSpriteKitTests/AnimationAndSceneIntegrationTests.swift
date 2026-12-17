@@ -513,7 +513,7 @@ final class AnimationAndSceneIntegrationTests: XCTestCase {
         // 3. Unlocking a new Land Zone expands clamped camera bounds cleanly!
         state.player.level = 10
         state.player.coins = 5000
-        let farEastPt = scene.projection.gridToWorld(GridCoord(x: 28, y: 14))
+        let farEastPt = scene.projection.gridToWorld(GridCoord(x: 30, y: 10))
         let clampedBefore = scene.clampedCameraPosition(farEastPt)
         _ = try GameEngine.apply(.unlockLandZone(zoneId: "zone_east_meadow"), to: &state, catalog: catalog, now: clock.now()).get()
         scene.sync(state: state, catalog: catalog, now: clock.now())

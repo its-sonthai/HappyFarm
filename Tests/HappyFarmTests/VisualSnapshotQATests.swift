@@ -33,7 +33,7 @@ final class VisualSnapshotQATests: XCTestCase {
         state.storage.items["feed_chicken"] = 4
 
         // Till 4 extra plots with the Hoe tool to showcase rich multi-stage Rice, Wheat, Carrot, Corn & Tomato
-        for coord in [GridCoord(x: 16, y: 15), GridCoord(x: 17, y: 15), GridCoord(x: 18, y: 14), GridCoord(x: 18, y: 15)] {
+        for coord in [GridCoord(x: 15, y: 14), GridCoord(x: 15, y: 15), GridCoord(x: 16, y: 15), GridCoord(x: 17, y: 15)] {
             _ = GameEngine.apply(.tillTile(at: coord), to: &state, catalog: catalog, now: clock.now())
         }
 
@@ -65,7 +65,7 @@ final class VisualSnapshotQATests: XCTestCase {
         _ = GameEngine.apply(.buyDecoration(decorationId: "deco_wood_fence"), to: &state, catalog: catalog, now: clock.now())
         _ = GameEngine.apply(.placeDecoration(decorationId: "deco_wood_fence", origin: GridCoord(x: 17, y: 13)), to: &state, catalog: catalog, now: clock.now())
         _ = GameEngine.apply(.buyDecoration(decorationId: "deco_daisy_patch"), to: &state, catalog: catalog, now: clock.now())
-        _ = GameEngine.apply(.placeDecoration(decorationId: "deco_daisy_patch", origin: GridCoord(x: 17, y: 14)), to: &state, catalog: catalog, now: clock.now())
+        _ = GameEngine.apply(.placeDecoration(decorationId: "deco_daisy_patch", origin: GridCoord(x: 15, y: 13)), to: &state, catalog: catalog, now: clock.now())
 
         try repo.save(state, at: clock.now())
         let store = GameStore(catalog: catalog, repository: repo, clock: clock)
@@ -99,8 +99,8 @@ final class VisualSnapshotQATests: XCTestCase {
             let sceneSnapshot = renderer.image { _ in
                 skView.drawHierarchy(in: skView.bounds, afterScreenUpdates: true)
             }
-            XCTAssertGreaterThan(sceneSnapshot.size.width, 300)
-            XCTAssertGreaterThan(sceneSnapshot.size.height, 600)
+            XCTAssertGreaterThan(sceneSnapshot.size.width, 600)
+            XCTAssertGreaterThan(sceneSnapshot.size.height, 300)
 
             let attachment = XCTAttachment(image: sceneSnapshot)
             attachment.name = "FarmScene_\(label)"
