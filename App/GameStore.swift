@@ -27,15 +27,18 @@ public final class GameStore {
     public var selectedPenId: UUID?
     public var selectedBuildingId: UUID?
 
-    // Phase 6: Interactive Build Mode State (Select / Place / Move / Rotate / Remove / Confirm / Cancel)
+    // Phase 6: Interactive Build Mode State (Select / Place / Move / Rotate / Remove / Demolish / Confirm / Cancel)
     public var buildModeCatalogDecorationId: String?
     public var buildModeSelectedPlacedId: UUID?
+    public var buildModeSelectedBuildingId: UUID?
+    public var buildModeSelectedPenId: UUID?
     public var buildModePreviewOrigin: GridCoord?
     public var buildModePreviewRotation: Int = 0
     public var buildModePreviewValid: Bool = false
     public private(set) var storageOpenSignal: Int = 0
     public private(set) var marketOpenSignal: Int = 0
     public private(set) var settingsOpenSignal: Int = 0
+    public private(set) var expansionOpenSignal: Int = 0
     public private(set) var offlineSummary: OfflineProgressSummary?
     public private(set) var hasUnsavedChanges: Bool = false
 
@@ -188,6 +191,8 @@ public final class GameStore {
         activeTool = .buildMode
         buildModeCatalogDecorationId = decorationId
         buildModeSelectedPlacedId = nil
+        buildModeSelectedBuildingId = nil
+        buildModeSelectedPenId = nil
         buildModePreviewOrigin = nil
         buildModePreviewRotation = 0
         buildModePreviewValid = false
@@ -197,6 +202,8 @@ public final class GameStore {
     public func exitBuildMode() {
         buildModeCatalogDecorationId = nil
         buildModeSelectedPlacedId = nil
+        buildModeSelectedBuildingId = nil
+        buildModeSelectedPenId = nil
         buildModePreviewOrigin = nil
         buildModePreviewRotation = 0
         buildModePreviewValid = false
@@ -210,6 +217,8 @@ public final class GameStore {
         activeTool = .buildMode
         buildModeCatalogDecorationId = decorationId
         buildModeSelectedPlacedId = nil
+        buildModeSelectedBuildingId = nil
+        buildModeSelectedPenId = nil
         buildModePreviewRotation = 0
         if let origin = buildModePreviewOrigin {
             refreshBuildPreview(at: origin)
@@ -219,8 +228,12 @@ public final class GameStore {
     }
 
     public func rotateBuildSelection() {
+        guard buildModeSelectedBuildingId == nil && buildModeSelectedPenId == nil else { return }
         if let placedId = buildModeSelectedPlacedId, buildModePreviewOrigin == nil {
             _ = dispatch(.rotateDecoration(instanceId: placedId))
+            if let updated = state.world.decorations[placedId] {
+                buildModePreviewRotation = updated.rotation
+            }
             return
         }
         buildModePreviewRotation = (buildModePreviewRotation + 1) % 4
@@ -231,7 +244,21 @@ public final class GameStore {
 
     public func confirmBuildPreview() {
         guard let origin = buildModePreviewOrigin, buildModePreviewValid else { return }
-        if let placedId = buildModeSelectedPlacedId {
+        if let buildingId = buildModeSelectedBuildingId {
+            let res = dispatch(.moveBuilding(instanceId: buildingId, to: origin))
+            if case .success = res {
+                buildModeSelectedBuildingId = nil
+                buildModePreviewOrigin = nil
+                scene.hideBuildPreview()
+            }
+        } else if let penId = buildModeSelectedPenId {
+            let res = dispatch(.movePen(penId: penId, to: origin))
+            if case .success = res {
+                buildModeSelectedPenId = nil
+                buildModePreviewOrigin = nil
+                scene.hideBuildPreview()
+            }
+        } else if let placedId = buildModeSelectedPlacedId {
             let res = dispatch(.moveDecoration(instanceId: placedId, to: origin, rotation: buildModePreviewRotation))
             if case .success = res {
                 buildModeSelectedPlacedId = nil
@@ -258,7 +285,89 @@ public final class GameStore {
         scene.hideBuildPreview()
     }
 
+    public func demolishSelectedBuildStructure() {
+        if let buildingId = buildModeSelectedBuildingId {
+            let res = dispatch(.demolishBuilding(instanceId: buildingId))
+            if case .success(let outcome) = res {
+                let refund = outcome.events.compactMap { event -> Int? in
+                    if case .structureDemolished(_, let coins) = event { return coins }
+                    return nil
+                }.first ?? 0
+                let isVi = state.player.language == .vi
+                showToast(
+                    isVi ? "Đã phá hủy công trình • Hoàn +\(refund) Xu" : "Structure demolished • Refunded +\(refund) Coins",
+                    isError: false
+                )
+                buildModeSelectedBuildingId = nil
+                buildModePreviewOrigin = nil
+                scene.hideBuildPreview()
+            }
+        } else if let penId = buildModeSelectedPenId {
+            let res = dispatch(.demolishPen(penId: penId))
+            if case .success(let outcome) = res {
+                let refund = outcome.events.compactMap { event -> Int? in
+                    if case .structureDemolished(_, let coins) = event { return coins }
+                    return nil
+                }.first ?? 0
+                let isVi = state.player.language == .vi
+                showToast(
+                    isVi ? "Đã phá hủy chuồng nuôi • Hoàn +\(refund) Xu" : "Animal pen demolished • Refunded +\(refund) Coins",
+                    isError: false
+                )
+                buildModeSelectedPenId = nil
+                buildModePreviewOrigin = nil
+                scene.hideBuildPreview()
+            }
+        }
+    }
+
     private func refreshBuildPreview(at origin: GridCoord) {
+        if let buildingId = buildModeSelectedBuildingId,
+           let building = state.world.buildings[buildingId],
+           let def = catalog.building(id: building.buildingId) {
+            let rect = GridRect(origin: origin, size: def.footprint)
+            let valid: Bool
+            if case .success = WorldLayoutQueries.validatePlacement(rect: rect, in: state, catalog: catalog, ignoringEntityId: buildingId) {
+                valid = true
+            } else {
+                valid = false
+            }
+            buildModePreviewOrigin = origin
+            buildModePreviewValid = valid
+            scene.showBuildPreview(
+                spriteName: FarmArtCatalog.buildingSpriteName(buildingId: building.buildingId),
+                origin: origin,
+                footprint: def.footprint,
+                rotation: 0,
+                isValid: valid,
+                usesDirectionalTexture: true
+            )
+            return
+        }
+
+        if let penId = buildModeSelectedPenId,
+           let pen = state.world.pens[penId],
+           let def = catalog.animal(id: pen.animalId) {
+            let rect = GridRect(origin: origin, size: def.penFootprint)
+            let valid: Bool
+            if case .success = WorldLayoutQueries.validatePlacement(rect: rect, in: state, catalog: catalog, ignoringEntityId: penId) {
+                valid = true
+            } else {
+                valid = false
+            }
+            buildModePreviewOrigin = origin
+            buildModePreviewValid = valid
+            scene.showBuildPreview(
+                spriteName: FarmArtCatalog.penSpriteName(animalId: pen.animalId),
+                origin: origin,
+                footprint: def.penFootprint,
+                rotation: 0,
+                isValid: valid,
+                usesDirectionalTexture: true
+            )
+            return
+        }
+
         let decoId: String?
         let ignoringId: UUID?
         if let placedId = buildModeSelectedPlacedId, let placed = state.world.decorations[placedId] {
@@ -288,11 +397,12 @@ public final class GameStore {
         buildModePreviewOrigin = origin
         buildModePreviewValid = valid
         scene.showBuildPreview(
-            spriteName: FarmArtCatalog.decorationSpriteName(decorationId: decoId),
+            spriteName: FarmArtCatalog.decorationSpriteName(decorationId: decoId, rotation: buildModePreviewRotation),
             origin: origin,
             footprint: def.footprint,
             rotation: buildModePreviewRotation,
-            isValid: valid
+            isValid: valid,
+            usesDirectionalTexture: FarmArtCatalog.decorationUsesDirectionalTextures(decorationId: decoId)
         )
     }
 
@@ -623,12 +733,34 @@ public final class GameStore {
             handlePlotSweep(plotId: plotId, tool: tool)
 
         case .tappedPen(let penId):
+            if activeTool == .buildMode {
+                CozyHaptics.lightTap()
+                CozyAudioService.shared.play(.tap)
+                buildModeSelectedPenId = penId
+                buildModeSelectedBuildingId = nil
+                buildModeSelectedPlacedId = nil
+                buildModeCatalogDecorationId = nil
+                buildModePreviewOrigin = nil
+                scene.hideBuildPreview()
+                return
+            }
             clearSelections()
             CozyHaptics.lightTap()
             CozyAudioService.shared.play(.tap)
             selectedPenId = penId
 
         case .tappedBuilding(let buildingId):
+            if activeTool == .buildMode {
+                CozyHaptics.lightTap()
+                CozyAudioService.shared.play(.tap)
+                buildModeSelectedBuildingId = buildingId
+                buildModeSelectedPenId = nil
+                buildModeSelectedPlacedId = nil
+                buildModeCatalogDecorationId = nil
+                buildModePreviewOrigin = nil
+                scene.hideBuildPreview()
+                return
+            }
             clearSelections()
             CozyHaptics.lightTap()
             CozyAudioService.shared.play(.tap)
@@ -662,11 +794,29 @@ public final class GameStore {
                 CozyHaptics.lightTap()
                 CozyAudioService.shared.play(.tap)
                 buildModeSelectedPlacedId = instanceId
+                buildModeSelectedBuildingId = nil
+                buildModeSelectedPenId = nil
                 buildModeCatalogDecorationId = nil
                 buildModePreviewRotation = placed.rotation
                 buildModePreviewOrigin = nil
                 scene.hideBuildPreview()
             }
+
+        case .tappedLockedZone(let zoneId):
+            clearSelections()
+            CozyHaptics.lightTap()
+            CozyAudioService.shared.play(.tap)
+            if let zone = catalog.landZone(id: zoneId) {
+                let lang = state.player.language
+                let zoneName = zone.name.text(for: lang)
+                showToast(
+                    lang == .vi
+                        ? "Khu đất \(zoneName) • Mở từ Cấp \(zone.unlockLevel) (\(zone.costCoins) Xu)"
+                        : "\(zoneName) • Unlocks at Lv \(zone.unlockLevel) (\(zone.costCoins) Coins)",
+                    isError: false
+                )
+            }
+            expansionOpenSignal += 1
         }
     }
 
@@ -741,7 +891,10 @@ public final class GameStore {
             }
 
         case .buildMode:
-            if buildModeCatalogDecorationId != nil || buildModeSelectedPlacedId != nil {
+            if buildModeCatalogDecorationId != nil
+                || buildModeSelectedPlacedId != nil
+                || buildModeSelectedBuildingId != nil
+                || buildModeSelectedPenId != nil {
                 CozyHaptics.lightTap()
                 refreshBuildPreview(at: coord)
             }

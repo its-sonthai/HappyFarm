@@ -120,26 +120,25 @@ public final class CozyAudioService {
             guard ambientEnabled, rainEnabled, sfxVolume > 0.001, !isPausedForBackground else { return 0.0 }
             let base: Float
             switch weather {
-            case .rainy: base = 0.16
-            case .heavyRain: base = 0.28
-            case .storm: base = 0.34
+            case .rainy: base = 0.055
+            case .heavyRain: base = 0.088
+            case .storm: base = 0.115
             default: base = 0.0
             }
-            return min(0.55, base * intensity.audioMultiplier * sfxVolume)
+            return min(0.15, base * intensity.audioMultiplier * sfxVolume)
         }()
 
         let windTarget: Float = {
             guard ambientEnabled, windEnabled, sfxVolume > 0.001, !isPausedForBackground else { return 0.0 }
             let base: Float
             switch weather {
-            case .cloudy: base = 0.09
-            case .foggy: base = 0.11
-            case .snowy: base = 0.15
-            case .heavyRain: base = 0.14
-            case .storm: base = 0.30
-            default: base = 0.0
+            case .cloudy: base = 0.022
+            case .foggy: base = 0.026
+            case .heavyRain: base = 0.032
+            case .storm: base = 0.062
+            default: base = 0.0 // Sunny & Snowy remain peaceful and quiet (zero rain/static hiss!)
             }
-            return min(0.48, base * intensity.audioMultiplier * sfxVolume)
+            return min(0.09, base * intensity.audioMultiplier * sfxVolume)
         }()
 
         activeRainAudioVolume = rainTarget
@@ -217,20 +216,20 @@ public final class CozyAudioService {
         return makePastoralLoopBuffer(format: format)
     }
 
-    /// Generates the seamless procedural rain ambience loop buffer.
+    /// Generates the seamless procedural gentle rain ambience loop buffer.
     public func synthesizeRainLoopBuffer() -> AVAudioPCMBuffer? {
         guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1) else {
             return nil
         }
-        return makeAmbientNoiseLoopBuffer(format: format, duration: 4.0, smoothing: 0.72, gain: 0.24, swellHz: 0.5)
+        return makeGentleRainLoopBuffer(format: format)
     }
 
-    /// Generates the seamless procedural wind ambience loop buffer.
+    /// Generates the seamless procedural soft meadow breeze loop buffer.
     public func synthesizeWindLoopBuffer() -> AVAudioPCMBuffer? {
         guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1) else {
             return nil
         }
-        return makeAmbientNoiseLoopBuffer(format: format, duration: 5.0, smoothing: 0.94, gain: 0.26, swellHz: 0.28)
+        return makeGentleWindLoopBuffer(format: format)
     }
 
     // MARK: - Engine Setup
@@ -298,8 +297,8 @@ public final class CozyAudioService {
             sfxBuffers[effect] = makeBuffer(for: effect, format: format)
         }
         bgmBuffer = makePastoralLoopBuffer(format: format)
-        rainLoopBuffer = makeAmbientNoiseLoopBuffer(format: format, duration: 4.0, smoothing: 0.72, gain: 0.24, swellHz: 0.5)
-        windLoopBuffer = makeAmbientNoiseLoopBuffer(format: format, duration: 5.0, smoothing: 0.94, gain: 0.26, swellHz: 0.28)
+        rainLoopBuffer = makeGentleRainLoopBuffer(format: format)
+        windLoopBuffer = makeGentleWindLoopBuffer(format: format)
     }
 
     private func makeBuffer(for effect: CozySoundEffect, format: AVAudioFormat) -> AVAudioPCMBuffer? {
@@ -398,55 +397,96 @@ public final class CozyAudioService {
     }
 
     private func makeThunderBuffer(format: AVAudioFormat) -> AVAudioPCMBuffer? {
-        let duration = 1.4
+        let duration = 1.6
         let frameCount = AVAudioFrameCount(duration * sampleRate)
         guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount) else { return nil }
         buffer.frameLength = frameCount
         guard let samples = buffer.floatChannelData?[0] else { return nil }
 
         var seed: UInt64 = 0x517cc1b727220a95
-        var lowPass = 0.0
+        var lp1 = 0.0
+        var lp2 = 0.0
         for frame in 0..<Int(frameCount) {
             let t = Double(frame) / sampleRate
             seed = seed &* 6364136223846793005 &+ 1442695040888963407
             let white = (Double(Int64(bitPattern: seed)) / Double(Int64.max))
-            lowPass = lowPass * 0.97 + white * 0.03
-            let rumble = sin(2.0 * Double.pi * (52.0 - t * 14.0) * t) * 0.35 + lowPass * 3.8
-            let crack = t < 0.09 ? white * (1.0 - t / 0.09) * 0.32 : 0.0
-            let env = min(1.0, t / 0.03) * exp(-t * 2.1)
-            samples[frame] = Float(tanh((rumble + crack) * env * 1.15)) * 0.90
+            lp1 = lp1 * 0.975 + white * 0.025
+            lp2 = lp2 * 0.975 + lp1 * 0.025
+            let rumble = sin(2.0 * Double.pi * (48.0 - t * 10.0) * t) * 0.22 + lp2 * 4.5
+            let env = min(1.0, t / 0.08) * exp(-t * 1.9)
+            samples[frame] = Float(tanh(rumble * env * 0.85)) * 0.48
         }
         return buffer
     }
 
-    private func makeAmbientNoiseLoopBuffer(
-        format: AVAudioFormat,
-        duration: Double,
-        smoothing: Double,
-        gain: Double,
-        swellHz: Double
-    ) -> AVAudioPCMBuffer? {
+    /// 3-stage cascaded warm raindrop ambience (velvety low-pass, zero harsh static hiss).
+    private func makeGentleRainLoopBuffer(format: AVAudioFormat) -> AVAudioPCMBuffer? {
+        let duration = 4.0
         let frameCount = AVAudioFrameCount(duration * sampleRate)
         guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount) else { return nil }
         buffer.frameLength = frameCount
         guard let samples = buffer.floatChannelData?[0] else { return nil }
 
-        var seed: UInt64 = smoothing > 0.85 ? 0x9e3779b97f4a7c15 : 0x6a09e667f3bcc908
-        var filtered = 0.0
-        let edgeFrames = min(Int(sampleRate * 0.08), Int(frameCount) / 4)
+        var seed: UInt64 = 0x6a09e667f3bcc908
+        var lp1 = 0.0
+        var lp2 = 0.0
+        var lp3 = 0.0
+        let edgeFrames = min(Int(sampleRate * 0.12), Int(frameCount) / 4)
+
         for frame in 0..<Int(frameCount) {
             let t = Double(frame) / sampleRate
             seed = seed &* 6364136223846793005 &+ 1442695040888963407
             let white = (Double(Int64(bitPattern: seed)) / Double(Int64.max))
-            filtered = filtered * smoothing + white * (1.0 - smoothing)
-            let swell = 0.72 + 0.28 * sin(2.0 * Double.pi * swellHz * t)
+            // 3-pole warm low-pass strips harsh >2kHz static fizz
+            lp1 = lp1 * 0.88 + white * 0.12
+            lp2 = lp2 * 0.88 + lp1 * 0.12
+            lp3 = lp3 * 0.86 + lp2 * 0.14
+
+            let gentleSwell = 0.78 + 0.22 * sin(2.0 * Double.pi * 0.25 * t)
             var edge = 1.0
             if frame < edgeFrames {
                 edge = Double(frame) / Double(edgeFrames)
             } else if frame > Int(frameCount) - edgeFrames {
                 edge = Double(Int(frameCount) - frame) / Double(edgeFrames)
             }
-            samples[frame] = Float(tanh(filtered * 4.0 * swell * gain * edge)) * 0.90
+            samples[frame] = Float(tanh(lp3 * 2.6 * gentleSwell * edge)) * 0.55
+        }
+        return buffer
+    }
+
+    /// 4-stage silky low-frequency meadow breeze (warm hollow whoosh, zero rain-like hiss).
+    private func makeGentleWindLoopBuffer(format: AVAudioFormat) -> AVAudioPCMBuffer? {
+        let duration = 5.0
+        let frameCount = AVAudioFrameCount(duration * sampleRate)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount) else { return nil }
+        buffer.frameLength = frameCount
+        guard let samples = buffer.floatChannelData?[0] else { return nil }
+
+        var seed: UInt64 = 0x9e3779b97f4a7c15
+        var lp1 = 0.0
+        var lp2 = 0.0
+        var lp3 = 0.0
+        var lp4 = 0.0
+        let edgeFrames = min(Int(sampleRate * 0.16), Int(frameCount) / 4)
+
+        for frame in 0..<Int(frameCount) {
+            let t = Double(frame) / sampleRate
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            let white = (Double(Int64(bitPattern: seed)) / Double(Int64.max))
+            // 4-pole deep warm low-pass (<450Hz) produces soft airy wind, never static hiss
+            lp1 = lp1 * 0.965 + white * 0.035
+            lp2 = lp2 * 0.965 + lp1 * 0.035
+            lp3 = lp3 * 0.965 + lp2 * 0.035
+            lp4 = lp4 * 0.965 + lp3 * 0.035
+
+            let wave = 0.55 + 0.45 * sin(2.0 * Double.pi * 0.20 * t)
+            var edge = 1.0
+            if frame < edgeFrames {
+                edge = Double(frame) / Double(edgeFrames)
+            } else if frame > Int(frameCount) - edgeFrames {
+                edge = Double(Int(frameCount) - frame) / Double(edgeFrames)
+            }
+            samples[frame] = Float(tanh(lp4 * 9.0 * wave * edge)) * 0.52
         }
         return buffer
     }

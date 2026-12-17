@@ -507,8 +507,10 @@ public struct SettingsSheet: View {
                             }
                             draftWeather = weather
                             draftAutoWeather = false
+                            draftWeatherFX = true
+                            preferences.environmentEffectsEnabled = true
                             weatherAppliedNotice = false
-                            pushEnvironmentPreview(commitToPreferences: false)
+                            pushEnvironmentPreview(commitToPreferences: true)
                             if weather == .storm {
                                 CozyAudioService.shared.play(.thunder)
                             } else {

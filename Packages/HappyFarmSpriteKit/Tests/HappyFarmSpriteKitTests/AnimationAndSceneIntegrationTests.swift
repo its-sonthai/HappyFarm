@@ -538,7 +538,22 @@ final class AnimationAndSceneIntegrationTests: XCTestCase {
             weatherEffectsEnabled: true
         )
         for _ in 0..<75 { scene.stepSimulation(deltaTime: 1.0 / 30.0) }
-        XCTAssertGreaterThan(scene.atmosphere.activeSnowParticleCount, 12)
+        XCTAssertGreaterThan(scene.atmosphere.activeSnowParticleCount, 30)
         XCTAssertGreaterThan(scene.atmosphere.currentLanternGlowAlpha, 0.85)
+
+        // 6. Starter village has ONLY 1 House (Farmhouse) + all 4 rotatable fence textures (including horizontal!)
+        XCTAssertNotNil(scene.landmarkNodesByKey["farmhouse"])
+        XCTAssertNil(scene.landmarkNodesByKey["storageBarn"], "Starter yard should only have 1 Farmhouse; players build extra structures")
+        XCTAssertNil(scene.landmarkNodesByKey["marketStall"], "Starter yard should only have 1 Farmhouse; players build extra structures")
+
+        var fenceTextures: [SKTexture] = []
+        for rot in 0..<4 {
+            let name = FarmArtCatalog.decorationSpriteName(decorationId: "deco_wood_fence", rotation: rot)
+            XCTAssertEqual(name, "prop_fence_rot\(rot)")
+            let tex = try XCTUnwrap(FarmArtCatalog.texture(named: name))
+            XCTAssertEqual(tex.size(), CGSize(width: 256, height: 256))
+            XCTAssertFalse(fenceTextures.contains(where: { $0 === tex }), "Fence rotation \(rot) must have distinct art")
+            fenceTextures.append(tex)
+        }
     }
 }

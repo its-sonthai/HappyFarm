@@ -203,6 +203,7 @@ enum CozyArtworkFactory {
         root.addChild(shadow)
 
         let sprite = makeSprite(named: name, targetWidth: targetWidth)
+        sprite.name = "propSprite"
         sprite.anchorPoint = CGPoint(x: 0.5, y: anchorY)
         root.addChild(sprite)
 

@@ -22,6 +22,7 @@ struct RootContainerView: View {
             storageOpenSignal: store.storageOpenSignal,
             marketOpenSignal: store.marketOpenSignal,
             settingsOpenSignal: store.settingsOpenSignal,
+            expansionOpenSignal: store.expansionOpenSignal,
             offlineSummary: store.offlineSummary,
             preferences: store.preferences,
             storeManager: store.storeManager,
@@ -62,6 +63,8 @@ struct RootContainerView: View {
             },
             buildModeCatalogDecorationId: store.buildModeCatalogDecorationId,
             buildModeSelectedPlacedId: store.buildModeSelectedPlacedId,
+            buildModeSelectedBuildingId: store.buildModeSelectedBuildingId,
+            buildModeSelectedPenId: store.buildModeSelectedPenId,
             buildModePreviewOrigin: store.buildModePreviewOrigin,
             buildModePreviewRotation: store.buildModePreviewRotation,
             buildModePreviewValid: store.buildModePreviewValid,
@@ -79,6 +82,9 @@ struct RootContainerView: View {
             },
             onRemoveSelectedBuildDecoration: {
                 store.removeSelectedBuildDecoration()
+            },
+            onDemolishSelectedBuildStructure: {
+                store.demolishSelectedBuildStructure()
             },
             onExitBuildMode: {
                 store.exitBuildMode()

@@ -17,6 +17,7 @@ public struct MainFarmView: View {
     public let storageOpenSignal: Int
     public let marketOpenSignal: Int
     public let settingsOpenSignal: Int
+    public let expansionOpenSignal: Int
     public let offlineSummary: OfflineProgressSummary?
     public let preferences: FarmPreferences
     public let storeManager: StoreKitManager
@@ -38,6 +39,8 @@ public struct MainFarmView: View {
     // Phase 6 & 7: Build Mode & Landscape Camera / Tester Mode hooks
     public let buildModeCatalogDecorationId: String?
     public let buildModeSelectedPlacedId: UUID?
+    public let buildModeSelectedBuildingId: UUID?
+    public let buildModeSelectedPenId: UUID?
     public let buildModePreviewOrigin: GridCoord?
     public let buildModePreviewRotation: Int
     public let buildModePreviewValid: Bool
@@ -46,6 +49,7 @@ public struct MainFarmView: View {
     public let onRotateBuildSelection: () -> Void
     public let onConfirmBuildPreview: () -> Void
     public let onRemoveSelectedBuildDecoration: () -> Void
+    public let onDemolishSelectedBuildStructure: () -> Void
     public let onExitBuildMode: () -> Void
     public let onApplyEnvironment: ((FarmTimeOfDay, FarmWeather, FarmWeatherIntensity, Bool, Bool, Bool) -> Void)?
     public let onRestorePreviousWeather: (() -> Void)?
@@ -80,6 +84,7 @@ public struct MainFarmView: View {
         storageOpenSignal: Int = 0,
         marketOpenSignal: Int = 0,
         settingsOpenSignal: Int = 0,
+        expansionOpenSignal: Int = 0,
         offlineSummary: OfflineProgressSummary? = nil,
         preferences: FarmPreferences,
         storeManager: StoreKitManager,
@@ -98,6 +103,8 @@ public struct MainFarmView: View {
         onWatchRewardedAd: @escaping (RewardedAdBonusKind) -> Void = { _ in },
         buildModeCatalogDecorationId: String? = nil,
         buildModeSelectedPlacedId: UUID? = nil,
+        buildModeSelectedBuildingId: UUID? = nil,
+        buildModeSelectedPenId: UUID? = nil,
         buildModePreviewOrigin: GridCoord? = nil,
         buildModePreviewRotation: Int = 0,
         buildModePreviewValid: Bool = false,
@@ -106,6 +113,7 @@ public struct MainFarmView: View {
         onRotateBuildSelection: @escaping () -> Void = {},
         onConfirmBuildPreview: @escaping () -> Void = {},
         onRemoveSelectedBuildDecoration: @escaping () -> Void = {},
+        onDemolishSelectedBuildStructure: @escaping () -> Void = {},
         onExitBuildMode: @escaping () -> Void = {},
         onApplyEnvironment: ((FarmTimeOfDay, FarmWeather, FarmWeatherIntensity, Bool, Bool, Bool) -> Void)? = nil,
         onRestorePreviousWeather: (() -> Void)? = nil,
@@ -123,6 +131,7 @@ public struct MainFarmView: View {
         self.storageOpenSignal = storageOpenSignal
         self.marketOpenSignal = marketOpenSignal
         self.settingsOpenSignal = settingsOpenSignal
+        self.expansionOpenSignal = expansionOpenSignal
         self.offlineSummary = offlineSummary
         self.preferences = preferences
         self.storeManager = storeManager
@@ -141,6 +150,8 @@ public struct MainFarmView: View {
         self.onWatchRewardedAd = onWatchRewardedAd
         self.buildModeCatalogDecorationId = buildModeCatalogDecorationId
         self.buildModeSelectedPlacedId = buildModeSelectedPlacedId
+        self.buildModeSelectedBuildingId = buildModeSelectedBuildingId
+        self.buildModeSelectedPenId = buildModeSelectedPenId
         self.buildModePreviewOrigin = buildModePreviewOrigin
         self.buildModePreviewRotation = buildModePreviewRotation
         self.buildModePreviewValid = buildModePreviewValid
@@ -149,6 +160,7 @@ public struct MainFarmView: View {
         self.onRotateBuildSelection = onRotateBuildSelection
         self.onConfirmBuildPreview = onConfirmBuildPreview
         self.onRemoveSelectedBuildDecoration = onRemoveSelectedBuildDecoration
+        self.onDemolishSelectedBuildStructure = onDemolishSelectedBuildStructure
         self.onExitBuildMode = onExitBuildMode
         self.onApplyEnvironment = onApplyEnvironment
         self.onRestorePreviousWeather = onRestorePreviousWeather
@@ -426,6 +438,8 @@ public struct MainFarmView: View {
                         catalog: catalog,
                         selectedDecorationIdToPlace: buildModeCatalogDecorationId,
                         selectedPlacedDecorationId: buildModeSelectedPlacedId,
+                        selectedPlacedBuildingId: buildModeSelectedBuildingId,
+                        selectedPlacedPenId: buildModeSelectedPenId,
                         previewOrigin: buildModePreviewOrigin,
                         previewRotation: buildModePreviewRotation,
                         isPreviewValid: buildModePreviewValid,
@@ -436,6 +450,7 @@ public struct MainFarmView: View {
                         onRotate: onRotateBuildSelection,
                         onConfirm: onConfirmBuildPreview,
                         onRemoveSelected: onRemoveSelectedBuildDecoration,
+                        onDemolishSelectedStructure: onDemolishSelectedBuildStructure,
                         onCancel: onExitBuildMode
                     )
                     .padding(.horizontal, isRegularWidth ? 20 : 10)
@@ -472,6 +487,9 @@ public struct MainFarmView: View {
         }
         .onChange(of: settingsOpenSignal) { _, newValue in
             if newValue > 0 { showSettings = true }
+        }
+        .onChange(of: expansionOpenSignal) { _, newValue in
+            if newValue > 0 { showExpansion = true }
         }
         .onChange(of: preferences.environmentEffectsEnabled) { _, enabled in
             scene.environmentEffectsEnabled = enabled
@@ -619,12 +637,16 @@ public struct MainFarmView: View {
                 onUnlockZone: { zoneId in
                     onDispatch(.unlockLandZone(zoneId: zoneId))
                 },
+                onBuyExtraPlot: {
+                    onDispatch(.buyExtraPlotPermit)
+                },
                 onBuyDecoration: { decoId in
                     onDispatch(.buyDecoration(decorationId: decoId))
                 },
                 onStartPlaceDecoration: { decoId in
                     showExpansion = false
-                    onSelectTool(.placeDecoration(decorationId: decoId))
+                    onEnterBuildMode()
+                    onSelectBuildDecoration(decoId)
                 },
                 onClose: { showExpansion = false }
             )

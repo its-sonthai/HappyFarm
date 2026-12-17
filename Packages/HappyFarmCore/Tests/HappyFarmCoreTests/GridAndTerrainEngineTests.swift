@@ -112,4 +112,50 @@ final class GridAndTerrainEngineTests: XCTestCase {
         XCTAssertNil(state.world.decorations[benchId])
         XCTAssertEqual(state.storage.storedDecorations["deco_garden_bench"], 1)
     }
+
+    func testSingleStarterHouseBuildingDemolishRefundFenceLv1AndExtraPlotExpansion() throws {
+        let catalog = try GameCatalog.loadBundled()
+        let clock = MutableTestClock(initialDate: Date(timeIntervalSince1970: 1_760_000_000))
+        var state = InitialFarmStateFactory.makeInitialState(catalog: catalog, now: clock.now(), language: .vi)
+
+        // 1. Starter fence, cobble path & daisy patch are available immediately at Level 1!
+        XCTAssertEqual(catalog.decoration(id: "deco_wood_fence")?.unlockLevel, 1)
+        _ = try GameEngine.apply(.buyDecoration(decorationId: "deco_wood_fence"), to: &state, catalog: catalog, now: clock.now()).get()
+        _ = try GameEngine.apply(.placeDecoration(decorationId: "deco_wood_fence", origin: GridCoord(x: 15, y: 14), rotation: 2), to: &state, catalog: catalog, now: clock.now()).get()
+        let fenceId = try XCTUnwrap(state.world.decorations.keys.first)
+        XCTAssertEqual(state.world.decorations[fenceId]?.rotation, 2, "Horizontal fence rotation must persist")
+
+        // 2. Buying extra plot permit (+1 for 120 Coins) & unlocking land zone (+6 bonus plots)
+        state.player.level = 5
+        state.player.coins = 5_000
+        let quotaBeforeBuy = state.world.availablePlotsToPlace
+        _ = try GameEngine.apply(.buyExtraPlotPermit, to: &state, catalog: catalog, now: clock.now()).get()
+        XCTAssertEqual(state.world.availablePlotsToPlace, quotaBeforeBuy + 1)
+        XCTAssertEqual(state.player.coins, 5_000 - ExpansionEngine.extraPlotPermitCost)
+
+        let quotaBeforeZone = state.world.availablePlotsToPlace
+        _ = try GameEngine.apply(.unlockLandZone(zoneId: "zone_east_meadow"), to: &state, catalog: catalog, now: clock.now()).get()
+        XCTAssertEqual(state.world.availablePlotsToPlace, quotaBeforeZone + ExpansionEngine.bonusPlotsPerLandZone)
+
+        // 3. Build Feed Mill & Chicken Coop -> Move -> Demolish with 50% Coin refund!
+        _ = try GameEngine.apply(.buildProductionBuilding(buildingId: "feed_mill", origin: GridCoord(x: 14, y: 16)), to: &state, catalog: catalog, now: clock.now()).get()
+        let millId = try XCTUnwrap(state.world.buildings.keys.first)
+        _ = try GameEngine.apply(.moveBuilding(instanceId: millId, to: GridCoord(x: 17, y: 16)), to: &state, catalog: catalog, now: clock.now()).get()
+        XCTAssertEqual(state.world.buildings[millId]?.origin, GridCoord(x: 17, y: 16))
+
+        let coinsBeforeMillDemolish = state.player.coins
+        let millCost = try XCTUnwrap(catalog.building(id: "feed_mill")?.buildCost)
+        _ = try GameEngine.apply(.demolishBuilding(instanceId: millId), to: &state, catalog: catalog, now: clock.now()).get()
+        XCTAssertNil(state.world.buildings[millId])
+        XCTAssertEqual(state.player.coins, coinsBeforeMillDemolish + millCost / 2)
+
+        _ = try GameEngine.apply(.buildAnimalPen(animalId: "chicken", origin: GridCoord(x: 18, y: 12)), to: &state, catalog: catalog, now: clock.now()).get()
+        let penId = try XCTUnwrap(state.world.pens.keys.first)
+        _ = try GameEngine.apply(.buyAnimal(penId: penId), to: &state, catalog: catalog, now: clock.now()).get()
+        let coinsBeforePenDemolish = state.player.coins
+        let chickenDef = try XCTUnwrap(catalog.animal(id: "chicken"))
+        _ = try GameEngine.apply(.demolishPen(penId: penId), to: &state, catalog: catalog, now: clock.now()).get()
+        XCTAssertNil(state.world.pens[penId])
+        XCTAssertEqual(state.player.coins, coinsBeforePenDemolish + (chickenDef.penBuildCost + chickenDef.animalCost) / 2)
+    }
 }

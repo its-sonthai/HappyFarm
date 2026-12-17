@@ -52,4 +52,5 @@ public enum SceneInteractionEvent: Equatable, Sendable {
     case tappedCompanionPet(String)
     case tappedObstacle(UUID)
     case tappedDecoration(UUID)
+    case tappedLockedZone(String)
 }

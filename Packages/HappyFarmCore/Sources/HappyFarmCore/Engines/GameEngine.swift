@@ -117,6 +117,9 @@ public enum GameEngine {
         case .unlockLandZone(let zoneId):
             result = ExpansionEngine.unlockLandZone(zoneId: zoneId, state: &working, catalog: catalog)
 
+        case .buyExtraPlotPermit:
+            result = ExpansionEngine.buyExtraPlotPermit(state: &working)
+
         case .buyDecoration(let decorationId):
             result = ExpansionEngine.buyDecoration(decorationId: decorationId, state: &working, catalog: catalog)
 
@@ -134,6 +137,12 @@ public enum GameEngine {
 
         case .movePen(let penId, let origin):
             result = ExpansionEngine.movePen(penId: penId, to: origin, state: &working, catalog: catalog)
+
+        case .demolishBuilding(let instanceId):
+            result = ExpansionEngine.demolishBuilding(instanceId: instanceId, state: &working, catalog: catalog)
+
+        case .demolishPen(let penId):
+            result = ExpansionEngine.demolishPen(penId: penId, state: &working, catalog: catalog)
 
         case .removePlacedDecoration(let instanceId):
             result = ExpansionEngine.removePlacedDecoration(instanceId: instanceId, state: &working)

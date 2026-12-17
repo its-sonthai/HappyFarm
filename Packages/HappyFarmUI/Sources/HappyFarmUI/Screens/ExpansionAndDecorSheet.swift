@@ -6,6 +6,7 @@ public struct ExpansionAndDecorSheet: View {
     public let state: FarmState
     public let catalog: GameCatalog
     public let onUnlockZone: (String) -> Void
+    public let onBuyExtraPlot: () -> Void
     public let onBuyDecoration: (String) -> Void
     public let onStartPlaceDecoration: (String) -> Void
     public let onClose: () -> Void
@@ -16,6 +17,7 @@ public struct ExpansionAndDecorSheet: View {
         state: FarmState,
         catalog: GameCatalog,
         onUnlockZone: @escaping (String) -> Void,
+        onBuyExtraPlot: @escaping () -> Void = {},
         onBuyDecoration: @escaping (String) -> Void,
         onStartPlaceDecoration: @escaping (String) -> Void,
         onClose: @escaping () -> Void
@@ -23,6 +25,7 @@ public struct ExpansionAndDecorSheet: View {
         self.state = state
         self.catalog = catalog
         self.onUnlockZone = onUnlockZone
+        self.onBuyExtraPlot = onBuyExtraPlot
         self.onBuyDecoration = onBuyDecoration
         self.onStartPlaceDecoration = onStartPlaceDecoration
         self.onClose = onClose
@@ -62,8 +65,49 @@ public struct ExpansionAndDecorSheet: View {
     }
 
     private var landZonesTab: some View {
-        ScrollView {
+        let totalPlots = state.world.plots.count + state.world.availablePlotsToPlace
+        let canBuyMorePlots = totalPlots < ExpansionEngine.maxTotalFarmPlots && state.player.coins >= ExpansionEngine.extraPlotPermitCost
+
+        return ScrollView {
             LazyVStack(spacing: 12) {
+                // Quick Farm Plot Expansion Card (shows clearly how to get more farmable plots!)
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(CozyTheme.selectedCardFill)
+                            .frame(width: 56, height: 56)
+                        FarmArtImage(name: "ui_tool_hoe", size: 42)
+                    }
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(language == .vi ? "Thêm Ô Đất Trồng (Dùng Cuốc để xới)" : "More Farm Plots (Till with Hoe)")
+                            .font(.system(size: 14.5, weight: .black, design: .rounded))
+                            .foregroundStyle(CozyTheme.primaryText)
+                        Text(
+                            language == .vi
+                                ? "Đang có: \(state.world.plots.count) ô đã xới • Còn \(state.world.availablePlotsToPlace) lượt xới (tối đa \(ExpansionEngine.maxTotalFarmPlots))"
+                                : "Tilled: \(state.world.plots.count) • Hoe Quota: \(state.world.availablePlotsToPlace) (max \(ExpansionEngine.maxTotalFarmPlots))"
+                        )
+                        .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                        .foregroundStyle(CozyTheme.secondaryText)
+                    }
+
+                    Spacer()
+
+                    CozyGlossyActionButton(
+                        title: "+1 (\(ExpansionEngine.extraPlotPermitCost) \(language == .vi ? "Xu" : "Coins"))",
+                        palette: .leafGreen,
+                        enabled: canBuyMorePlots
+                    ) {
+                        CozyHaptics.success()
+                        onBuyExtraPlot()
+                    }
+                }
+                .padding(12)
+                .background(CozyTheme.settingsCard)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(CozyTheme.accentGreen, lineWidth: 1.8))
+
                 ForEach(catalog.world.landZones.sorted { $0.unlockLevel < $1.unlockLevel }) { zone in
                     let isUnlocked = state.world.unlockedZoneIds.contains(zone.id)
                     let levelMet = state.player.level >= zone.unlockLevel
@@ -80,14 +124,14 @@ public struct ExpansionAndDecorSheet: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(zone.name.text(for: language))
                                 .font(.system(size: 15, weight: .heavy, design: .rounded))
-                                .foregroundStyle(CozyTheme.espressoOutline)
+                                .foregroundStyle(CozyTheme.primaryText)
                             Text(
                                 language == .vi
-                                    ? "Diện tích: \(zone.rect.width)×\(zone.rect.height) ô • Mở từ Cấp \(zone.unlockLevel)"
-                                    : "Area: \(zone.rect.width)×\(zone.rect.height) tiles • Lv \(zone.unlockLevel)"
+                                    ? "Diện tích: \(zone.rect.width)×\(zone.rect.height) ô • Tặng +\(ExpansionEngine.bonusPlotsPerLandZone) ô đất trồng • Cấp \(zone.unlockLevel)"
+                                    : "Area: \(zone.rect.width)×\(zone.rect.height) tiles • +\(ExpansionEngine.bonusPlotsPerLandZone) farm plots • Lv \(zone.unlockLevel)"
                             )
-                            .font(.system(size: 12, weight: .medium, design: .rounded))
-                            .foregroundStyle(CozyTheme.espressoOutline.opacity(0.72))
+                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(CozyTheme.secondaryText)
                         }
 
                         Spacer()

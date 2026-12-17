@@ -7,6 +7,8 @@ public struct BuildModeBar: View {
     public let catalog: GameCatalog
     public let selectedDecorationIdToPlace: String?
     public let selectedPlacedDecorationId: UUID?
+    public let selectedPlacedBuildingId: UUID?
+    public let selectedPlacedPenId: UUID?
     public let previewOrigin: GridCoord?
     public let previewRotation: Int
     public let isPreviewValid: Bool
@@ -16,13 +18,18 @@ public struct BuildModeBar: View {
     public let onRotate: () -> Void
     public let onConfirm: () -> Void
     public let onRemoveSelected: () -> Void
+    public let onDemolishSelectedStructure: () -> Void
     public let onCancel: () -> Void
+
+    @State private var showDemolishConfirm = false
 
     public init(
         state: FarmState,
         catalog: GameCatalog,
         selectedDecorationIdToPlace: String?,
         selectedPlacedDecorationId: UUID?,
+        selectedPlacedBuildingId: UUID? = nil,
+        selectedPlacedPenId: UUID? = nil,
         previewOrigin: GridCoord?,
         previewRotation: Int,
         isPreviewValid: Bool,
@@ -31,12 +38,15 @@ public struct BuildModeBar: View {
         onRotate: @escaping () -> Void,
         onConfirm: @escaping () -> Void,
         onRemoveSelected: @escaping () -> Void,
+        onDemolishSelectedStructure: @escaping () -> Void = {},
         onCancel: @escaping () -> Void
     ) {
         self.state = state
         self.catalog = catalog
         self.selectedDecorationIdToPlace = selectedDecorationIdToPlace
         self.selectedPlacedDecorationId = selectedPlacedDecorationId
+        self.selectedPlacedBuildingId = selectedPlacedBuildingId
+        self.selectedPlacedPenId = selectedPlacedPenId
         self.previewOrigin = previewOrigin
         self.previewRotation = previewRotation
         self.isPreviewValid = isPreviewValid
@@ -45,10 +55,30 @@ public struct BuildModeBar: View {
         self.onRotate = onRotate
         self.onConfirm = onConfirm
         self.onRemoveSelected = onRemoveSelected
+        self.onDemolishSelectedStructure = onDemolishSelectedStructure
         self.onCancel = onCancel
     }
 
     private var language: AppLanguage { state.player.language }
+    private var isStructureSelected: Bool { selectedPlacedBuildingId != nil || selectedPlacedPenId != nil }
+    private var canRotate: Bool {
+        !isStructureSelected && (selectedDecorationIdToPlace != nil || selectedPlacedDecorationId != nil)
+    }
+
+    private var rotationBadgeLabel: String {
+        let rot = ((previewRotation % 4) + 4) % 4
+        let isFence = selectedDecorationIdToPlace == "deco_wood_fence"
+            || (selectedPlacedDecorationId.flatMap { state.world.decorations[$0]?.decorationId } == "deco_wood_fence")
+        if isFence {
+            switch rot {
+            case 0: return language == .vi ? "Xoay (Chéo ╲)" : "Rotate (╲)"
+            case 1: return language == .vi ? "Xoay (Chéo ╱)" : "Rotate (╱)"
+            case 2: return language == .vi ? "Xoay (Ngang ─)" : "Rotate (Horiz ─)"
+            default: return language == .vi ? "Xoay (Góc ┼)" : "Rotate (Corner ┼)"
+            }
+        }
+        return language == .vi ? "Xoay (\(rot * 90)°)" : "Rotate (\(rot * 90)°)"
+    }
 
     public var body: some View {
         VStack(spacing: 8) {
@@ -57,14 +87,14 @@ public struct BuildModeBar: View {
                 FarmArtImage(name: "ui_hammer", size: 22)
                 Text(statusTitle)
                     .font(.system(size: 12, weight: .heavy, design: .rounded))
-                    .foregroundStyle(CozyTheme.espressoOutline)
+                    .foregroundStyle(CozyTheme.primaryText)
                     .lineLimit(1)
 
                 Spacer()
 
-                if previewOrigin != nil || selectedPlacedDecorationId != nil {
+                if canRotate {
                     CozyGlossyActionButton(
-                        title: language == .vi ? "Xoay" : "Rotate",
+                        title: rotationBadgeLabel,
                         palette: .skyBlue
                     ) {
                         onRotate()
@@ -77,6 +107,15 @@ public struct BuildModeBar: View {
                         palette: .honeyAmber
                     ) {
                         onRemoveSelected()
+                    }
+                }
+
+                if isStructureSelected {
+                    CozyGlossyActionButton(
+                        title: language == .vi ? "Phá hủy (+50% Xu)" : "Demolish (+50%)",
+                        palette: .softCoral
+                    ) {
+                        showDemolishConfirm = true
                     }
                 }
 
@@ -105,6 +144,10 @@ public struct BuildModeBar: View {
                         let owned = state.storage.storedDecorations[deco.id, default: 0]
                         let unlocked = state.player.level >= deco.unlockLevel
                         let isSelected = selectedDecorationIdToPlace == deco.id
+                        let spriteName = FarmArtCatalog.decorationSpriteName(
+                            decorationId: deco.id,
+                            rotation: isSelected ? previewRotation : 0
+                        )
                         Button {
                             if owned > 0 {
                                 onSelectCatalogDecoration(deco.id)
@@ -115,7 +158,7 @@ public struct BuildModeBar: View {
                         } label: {
                             VStack(spacing: 3) {
                                 ZStack(alignment: .topTrailing) {
-                                    FarmArtImage(name: FarmArtCatalog.decorationSpriteName(decorationId: deco.id), size: 36)
+                                    FarmArtImage(name: spriteName, size: 36)
                                         .opacity(unlocked || owned > 0 ? 1.0 : 0.4)
                                     if owned > 0 {
                                         Text("×\(owned)")
@@ -129,9 +172,9 @@ public struct BuildModeBar: View {
                                 }
                                 Text(deco.name.text(for: language))
                                     .font(.system(size: 9, weight: .bold, design: .rounded))
-                                    .foregroundStyle(CozyTheme.espressoOutline)
+                                    .foregroundStyle(CozyTheme.primaryText)
                                     .lineLimit(1)
-                                    .frame(width: 66)
+                                    .frame(width: 68)
                                 if owned == 0 {
                                     Text(unlocked ? "\(deco.costCoins > 0 ? "\(deco.costCoins) Xu" : "\(deco.costGems) Gem")" : "Lv \(deco.unlockLevel)")
                                         .font(.system(size: 9, weight: .heavy, design: .rounded))
@@ -140,11 +183,11 @@ public struct BuildModeBar: View {
                             }
                             .padding(.horizontal, 6)
                             .padding(.vertical, 5)
-                            .background(isSelected ? Color(hex: "#FFF0B8") : Color(hex: "#FBF1D9"))
+                            .background(isSelected ? CozyTheme.selectedCardFill : Color(hex: "#FBF1D9"))
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .stroke(isSelected ? Color(hex: "#52AA3B") : Color(hex: "#D4B180"), lineWidth: isSelected ? 2.2 : 1.2)
+                                    .stroke(isSelected ? CozyTheme.accentGreen : Color(hex: "#D4B180"), lineWidth: isSelected ? 2.2 : 1.2)
                             )
                         }
                         .buttonStyle(.plain)
@@ -159,6 +202,21 @@ public struct BuildModeBar: View {
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color(hex: "#5A3825"), lineWidth: 2))
         .shadow(color: Color.black.opacity(0.18), radius: 8, y: 4)
+        .alert(
+            language == .vi ? "Phá hủy công trình này?" : "Demolish this structure?",
+            isPresented: $showDemolishConfirm
+        ) {
+            Button(language == .vi ? "Hủy" : "Cancel", role: .cancel) {}
+            Button(language == .vi ? "Phá hủy (+50% Xu)" : "Demolish (+50%)", role: .destructive) {
+                onDemolishSelectedStructure()
+            }
+        } message: {
+            Text(
+                language == .vi
+                    ? "Công trình sẽ bị gỡ khỏi nông trại và bạn được hoàn lại 50% chi phí xây dựng bằng Xu."
+                    : "The structure will be removed from the farm and 50% of its build cost will be refunded in Coins."
+            )
+        }
     }
 
     private var statusTitle: String {
@@ -168,12 +226,15 @@ public struct BuildModeBar: View {
             }
             return language == .vi ? "Ô bị chiếm • Chọn ô khác" : "Blocked tile • Pick another"
         }
+        if isStructureSelected {
+            return language == .vi ? "Đã chọn công trình • Chạm ô trống để Di chuyển hoặc Phá hủy" : "Structure selected • Tap open tile to Move or Demolish"
+        }
         if selectedPlacedDecorationId != nil {
-            return language == .vi ? "Chạm ô mới để di chuyển hoặc Xoay / Cất" : "Tap new tile to move, or Rotate / Remove"
+            return language == .vi ? "Chạm ô mới để di chuyển, hoặc Xoay / Cất kho" : "Tap new tile to move, or Rotate / Remove"
         }
         if selectedDecorationIdToPlace != nil {
-            return language == .vi ? "Chạm ô trống để xem trước & đặt" : "Tap an open tile to preview & place"
+            return language == .vi ? "Chạm ô trống để đặt • Bấm Xoay đổi hướng (có rào ngang)" : "Tap open tile to place • Tap Rotate for horizontal/diagonal"
         }
-        return language == .vi ? "Chế độ Xây dựng • Chọn đồ hoặc chạm vật đã đặt" : "Build Mode • Pick item or tap placed decor"
+        return language == .vi ? "Chế độ Xây • Chọn rào/đồ hoặc chạm Xưởng/Chuồng để Di chuyển/Phá hủy" : "Build Mode • Pick item or tap Building/Pen to Move/Demolish"
     }
 }

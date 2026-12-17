@@ -62,12 +62,12 @@ final class EconomySimulationAndStressTests: XCTestCase {
             return nil
         }
 
-        // 3. Place all 30 unlocked plots -> total 36 plots
+        // 3. Place all unlocked plots (36 from Lv 1..30 + 6 bonus plots per unlocked land zone = 72 plots!)
         while state.world.availablePlotsToPlace > 0 {
             let origin = try XCTUnwrap(findOpenOrigin(footprint: GridSize(width: 1, height: 1)))
             _ = try GameEngine.apply(.placeNewPlot(at: origin), to: &state, catalog: catalog, now: clock.now()).get()
         }
-        XCTAssertEqual(state.world.plots.count, 36)
+        XCTAssertEqual(state.world.plots.count, 36 + catalog.world.landZones.count * ExpansionEngine.bonusPlotsPerLandZone)
 
         // 4. Build all 6 Animal Pens, upgrade each to Tier 3, adopt & collect every animal product
         for animal in catalog.animals {

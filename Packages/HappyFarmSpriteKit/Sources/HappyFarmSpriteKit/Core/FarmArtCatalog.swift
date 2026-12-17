@@ -469,9 +469,12 @@ public enum FarmArtCatalog {
         "building_\(buildingId)"
     }
 
-    public static func decorationSpriteName(decorationId: String) -> String {
+    public static func decorationSpriteName(decorationId: String, rotation: Int = 0) -> String {
+        let normalizedRot = ((rotation % 4) + 4) % 4
         switch decorationId {
-        case "deco_wood_fence", "deco_garden_bench":
+        case "deco_wood_fence":
+            return "prop_fence_rot\(normalizedRot)"
+        case "deco_garden_bench":
             return "prop_fence_flowers"
         case "deco_stone_path":
             return "path_cobble_tile"
@@ -494,6 +497,10 @@ public enum FarmArtCatalog {
         default:
             return "prop_wildflowers"
         }
+    }
+
+    public static func decorationUsesDirectionalTextures(decorationId: String) -> Bool {
+        decorationId == "deco_wood_fence"
     }
 
     public static func itemSpriteName(for item: ItemDefinition) -> String {

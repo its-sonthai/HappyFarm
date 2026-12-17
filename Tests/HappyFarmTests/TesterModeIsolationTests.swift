@@ -180,7 +180,9 @@ final class TesterModeIsolationTests: XCTestCase {
 
         store.forceTesterWeather(.snowy)
         for _ in 0..<60 { store.scene.stepSimulation(deltaTime: 1.0 / 30.0) }
-        XCTAssertGreaterThan(store.scene.atmosphere.activeSnowParticleCount, 12)
+        XCTAssertGreaterThan(store.scene.atmosphere.activeSnowParticleCount, 30)
+        XCTAssertEqual(CozyAudioService.shared.activeRainAudioVolume, 0.0, accuracy: 0.0001, "Snowy weather must NEVER play rain sound")
+        XCTAssertEqual(CozyAudioService.shared.activeWindAudioVolume, 0.0, accuracy: 0.0001, "Snowy weather must stay quiet without noisy wind static")
 
         store.forceTesterWeather(.storm)
         var thunderFired = false
@@ -189,6 +191,12 @@ final class TesterModeIsolationTests: XCTestCase {
             if store.scene.atmosphere.currentLightningVisibility > 0.1 { thunderFired = true }
         }
         XCTAssertTrue(thunderFired, "Storm weather must trigger periodic lightning flashes")
+        XCTAssertLessThanOrEqual(CozyAudioService.shared.activeRainAudioVolume, 0.16, "Rain audio must stay cozy and never loud/noisy")
+
+        // Verify tapping a locked land zone opens Expansion Sheet directly
+        let expandBefore = store.expansionOpenSignal
+        store.handleSceneInteraction(.tappedLockedZone("zone_east_meadow"))
+        XCTAssertEqual(store.expansionOpenSignal, expandBefore + 1)
 
         // Set known manual state before simulated restart: Rainy + Night + Low Intensity + Wind OFF
         store.applyEnvironmentSettings(

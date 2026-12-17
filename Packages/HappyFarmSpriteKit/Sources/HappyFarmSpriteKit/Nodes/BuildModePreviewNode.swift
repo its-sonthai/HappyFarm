@@ -34,6 +34,7 @@ public final class BuildModePreviewNode: SKNode {
         footprint: GridSize,
         rotation: Int,
         isValid: Bool,
+        usesDirectionalTexture: Bool = false,
         projection: IsometricProjection
     ) {
         self.previewOrigin = origin
@@ -66,14 +67,14 @@ public final class BuildModePreviewNode: SKNode {
         )
 
         ghostSpriteContainer.removeAllChildren()
-        let width: CGFloat = effSize.width >= 2 ? 126 : 74
+        let width: CGFloat = effSize.width >= 3 ? 168 : (effSize.width >= 2 ? 126 : 82)
         let ghost = CozyArtworkFactory.makeSprite(named: spriteName, targetWidth: width)
         ghost.anchorPoint = CGPoint(x: 0.5, y: 0.22)
         ghost.position = centerCoord
-        ghost.alpha = isValid ? 0.78 : 0.48
+        ghost.alpha = isValid ? 0.80 : 0.48
         ghost.color = isValid ? SKColor(happyFarmHex: "#D8FFD8") : SKColor(happyFarmHex: "#FF8080")
         ghost.colorBlendFactor = isValid ? 0.15 : 0.45
-        ghost.xScale = (self.previewRotation % 2 != 0) ? -1.0 : 1.0
+        ghost.xScale = (!usesDirectionalTexture && self.previewRotation % 2 != 0) ? -1.0 : 1.0
         ghostSpriteContainer.addChild(ghost)
         currentGhostSprite = ghost
     }

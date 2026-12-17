@@ -266,7 +266,8 @@ public final class FarmScene: SKScene {
         origin: GridCoord,
         footprint: GridSize,
         rotation: Int,
-        isValid: Bool
+        isValid: Bool,
+        usesDirectionalTexture: Bool = false
     ) {
         buildPreviewNode.updatePreview(
             spriteName: spriteName,
@@ -274,6 +275,7 @@ public final class FarmScene: SKScene {
             footprint: footprint,
             rotation: rotation,
             isValid: isValid,
+            usesDirectionalTexture: usesDirectionalTexture,
             projection: projection
         )
     }
@@ -482,12 +484,18 @@ public final class FarmScene: SKScene {
             }
 
             let isFlatPath = def.id == "deco_stone_path"
+            let usesDirectional = FarmArtCatalog.decorationUsesDirectionalTextures(decorationId: def.id)
+            let spriteName = FarmArtCatalog.decorationSpriteName(decorationId: def.id, rotation: placed.rotation)
             let node: SKNode
             if let existing = decorationNodes[instanceId] {
                 node = existing
+                if !isFlatPath, usesDirectional,
+                   let sprite = node.childNode(withName: "propSprite") as? SKSpriteNode,
+                   let nextTex = FarmArtCatalog.texture(named: spriteName) {
+                    sprite.texture = nextTex
+                }
             } else {
-                let width: CGFloat = def.footprint.width >= 2 ? 128 : 82
-                let spriteName = FarmArtCatalog.decorationSpriteName(decorationId: def.id)
+                let width: CGFloat = def.footprint.width >= 2 ? 128 : (usesDirectional ? 88 : 82)
                 let created = isFlatPath
                     ? CozyArtworkFactory.makeSunlitPathTile(projection: projection)
                     : CozyArtworkFactory.makePropSprite(named: spriteName, targetWidth: width)
@@ -502,7 +510,7 @@ public final class FarmScene: SKScene {
 
             let center = worldCenter(for: rect)
             node.position = center
-            node.xScale = (placed.rotation % 2 != 0) ? -1.0 : 1.0
+            node.xScale = (!usesDirectional && placed.rotation % 2 != 0) ? -1.0 : 1.0
             if isFlatPath {
                 let front = GridCoord(x: rect.maxXExclusive - 1, y: rect.maxYExclusive - 1)
                 node.zPosition = projection.zPosition(for: front, layer: .groundOverlay)
@@ -682,9 +690,19 @@ public final class FarmScene: SKScene {
     public func handleTap(atScenePoint point: CGPoint) {
         let coord = projection.worldToGrid(point)
 
-        if activeTool == .buildMode, let decoId = decorationIdByCoord[coord] {
-            onInteraction?(.tappedDecoration(decoId))
-            return
+        if activeTool == .buildMode {
+            if let decoId = decorationIdByCoord[coord] {
+                onInteraction?(.tappedDecoration(decoId))
+                return
+            }
+            if let buildingId = buildingIdByCoord[coord] {
+                onInteraction?(.tappedBuilding(buildingId))
+                return
+            }
+            if let penId = penIdByCoord[coord] {
+                onInteraction?(.tappedPen(penId))
+                return
+            }
         }
 
         if activeTool.isPlacementTool {
@@ -728,12 +746,13 @@ public final class FarmScene: SKScene {
                 onInteraction?(.tappedLandmark(.orderBoard))
                 return
             }
-            if storageBarnRect.contains(coord) {
-                onInteraction?(.tappedLandmark(.storageBarn))
-                return
-            }
-            if marketStallRect.contains(coord) {
-                onInteraction?(.tappedLandmark(.marketStall))
+
+            // Tapping any locked land zone or signpost opens Expansion immediately!
+            if let state = currentState,
+               WorldLayoutQueries.isTileInBounds(coord, catalog: catalog),
+               !WorldLayoutQueries.isTileUnlocked(coord, state: state, catalog: catalog),
+               let zone = catalog.world.landZones.first(where: { $0.rect.contains(coord) }) {
+                onInteraction?(.tappedLockedZone(zone.id))
                 return
             }
 
@@ -982,7 +1001,9 @@ public final class FarmScene: SKScene {
             terrainLayer.addChild(tuft)
         }
 
-        // 3. Y-Sorted Hero Landmarks in Unified World Layer (+ warm twilight lantern glows)
+        // 3. Y-Sorted Hero Landmarks in Unified World Layer (+ warm twilight lantern glow)
+        // Starter village starts cleanly with ONLY 1 House (Farmhouse) + roadside Order Signpost;
+        // players build, move, or demolish all factories, animal barns & fences freely!
         var landmarkLanterns: [SKSpriteNode] = []
 
         let fhRect = catalog.world.farmhouseRect
@@ -1001,24 +1022,6 @@ public final class FarmScene: SKScene {
         orderBoard.zPosition = projection.ySortedZPosition(worldY: frontGroundY(for: obRect), tieBreaker: 0.8)
         worldEntityLayer.addChild(orderBoard)
         landmarkNodesByKey["orderBoard"] = orderBoard
-
-        let storageBarn = CozyArtworkFactory.makeStorageBarnNode()
-        let barnGlow = CozyArtworkFactory.makeLanternGlow(width: 108, offset: CGPoint(x: 0, y: 16))
-        storageBarn.addChild(barnGlow)
-        landmarkLanterns.append(barnGlow)
-        storageBarn.position = worldCenter(for: storageBarnRect)
-        storageBarn.zPosition = projection.ySortedZPosition(worldY: frontGroundY(for: storageBarnRect), tieBreaker: 0.8)
-        worldEntityLayer.addChild(storageBarn)
-        landmarkNodesByKey["storageBarn"] = storageBarn
-
-        let marketStall = CozyArtworkFactory.makeMarketStallNode()
-        let marketGlow = CozyArtworkFactory.makeLanternGlow(width: 96, offset: CGPoint(x: 0, y: 20))
-        marketStall.addChild(marketGlow)
-        landmarkLanterns.append(marketGlow)
-        marketStall.position = worldCenter(for: marketStallRect)
-        marketStall.zPosition = projection.ySortedZPosition(worldY: frontGroundY(for: marketStallRect), tieBreaker: 0.8)
-        worldEntityLayer.addChild(marketStall)
-        landmarkNodesByKey["marketStall"] = marketStall
 
         atmosphere.registerLanternGlows(landmarkLanterns)
 

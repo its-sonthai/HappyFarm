@@ -666,17 +666,17 @@ public final class FarmAtmosphereController {
         }()
         updateParticles(&petalParticles, deltaTime: dt, activeCount: petalParticles.count, targetAlpha: petalTargetAlpha, speedScale: 1.0, windPush: 0)
 
-        // 5. Pooled Rain Streaks (Rainy, Heavy Rain, Storm scaled by intensity)
+        // 5. Pooled Rain Streaks (Rainy, Heavy Rain, Storm scaled by intensity across Landscape viewport)
         let rainSpec: (count: Int, alpha: CGFloat, speed: CGFloat, wind: CGFloat) = {
             guard weatherEffectsEnabled else { return (0, 0, 1, 0) }
             let mult = weatherIntensity.particleMultiplier
             switch weather {
             case .rainy:
-                return (min(rainParticles.count, Int(round(18 * mult))), 0.62, 1.0, 0)
+                return (min(rainParticles.count, Int(round(44 * mult))), 0.78, 1.05, -24)
             case .heavyRain:
-                return (min(rainParticles.count, Int(round(32 * mult))), 0.82, 1.35, -45)
+                return (min(rainParticles.count, Int(round(72 * mult))), 0.90, 1.38, -72)
             case .storm:
-                return (min(rainParticles.count, Int(round(44 * mult))), 0.92, 1.65, -130)
+                return (min(rainParticles.count, Int(round(96 * mult))), 0.96, 1.72, -165)
             default:
                 return (0, 0, 1, 0)
             }
@@ -690,18 +690,18 @@ public final class FarmAtmosphereController {
             windPush: rainSpec.wind
         )
 
-        // 6. Pooled Snowflakes (Snowy scaled by intensity)
+        // 6. Pooled Crisp Crystalline Snowflakes (Snowy scaled by intensity across Landscape viewport)
         let snowCount = (weatherEffectsEnabled && weather == .snowy)
-            ? min(snowParticles.count, Int(round(26 * weatherIntensity.particleMultiplier)))
+            ? min(snowParticles.count, Int(round(56 * weatherIntensity.particleMultiplier)))
             : 0
-        let snowAlpha: CGFloat = (weatherEffectsEnabled && weather == .snowy) ? 0.88 : 0.0
+        let snowAlpha: CGFloat = (weatherEffectsEnabled && weather == .snowy) ? 0.95 : 0.0
         updateParticles(
             &snowParticles,
             deltaTime: dt,
             activeCount: snowCount,
             targetAlpha: snowAlpha,
             speedScale: 0.85 + 0.25 * weatherIntensity.particleMultiplier,
-            windPush: -18
+            windPush: -20
         )
 
         // 7. Storm Lightning Flash & Thunder Trigger
@@ -748,10 +748,14 @@ public final class FarmAtmosphereController {
             )
         }
 
-        // 2. 48 pooled raindrops supporting Rainy, Heavy Rain, Storm & Low/Medium/High intensity
-        for idx in 0..<48 {
-            let sprite = CozyArtworkFactory.makeSprite(named: "fx_raindrop", targetWidth: idx % 3 == 0 ? 8 : 6.5)
-            sprite.position = CGPoint(x: CGFloat((idx * 73) % 1140) - 570, y: CGFloat((idx * 107) % 860) - 430)
+        // 2. 96 pooled glistening elongated rain streaks tightly framing the Landscape viewport
+        let rainStreakTex = makeRainStreakTexture()
+        for idx in 0..<96 {
+            let depth = CGFloat(idx % 3) // 0=far, 1=mid, 2=near parallax
+            let w: CGFloat = 2.4 + depth * 0.9
+            let h: CGFloat = 22.0 + depth * 9.0
+            let sprite = SKSpriteNode(texture: rainStreakTex, size: CGSize(width: w, height: h))
+            sprite.position = CGPoint(x: CGFloat((idx * 67) % 1000) - 500, y: CGFloat((idx * 89) % 560) - 280)
             sprite.zRotation = -0.18
             sprite.alpha = 0
             sprite.isHidden = true
@@ -760,7 +764,7 @@ public final class FarmAtmosphereController {
             rainParticles.append(
                 DriftingWeatherParticle(
                     node: sprite,
-                    velocity: CGVector(dx: -54, dy: -370 - CGFloat(idx % 5) * 34),
+                    velocity: CGVector(dx: -62 - depth * 16, dy: -390 - depth * 75 - CGFloat(idx % 4) * 24),
                     spinSpeed: 0,
                     swayPhase: 0,
                     kind: .rain
@@ -768,12 +772,13 @@ public final class FarmAtmosphereController {
             )
         }
 
-        // 3. 36 pooled soft glowing snowflakes for Snowy weather
+        // 3. 72 pooled multi-depth glowing 6-point crystal snowflakes for Snowy weather
         let snowTex = makeSoftSnowflakeTexture()
-        for idx in 0..<36 {
-            let size: CGFloat = 7.0 + CGFloat(idx % 4) * 2.2
+        for idx in 0..<72 {
+            let depth = CGFloat(idx % 3)
+            let size: CGFloat = 6.5 + depth * 3.4 + CGFloat(idx % 2) * 1.5
             let sprite = SKSpriteNode(texture: snowTex, size: CGSize(width: size, height: size))
-            sprite.position = CGPoint(x: CGFloat((idx * 89) % 1120) - 560, y: CGFloat((idx * 127) % 800) - 400)
+            sprite.position = CGPoint(x: CGFloat((idx * 79) % 1000) - 500, y: CGFloat((idx * 103) % 560) - 280)
             sprite.alpha = 0
             sprite.isHidden = true
             weatherLayer.addChild(sprite)
@@ -781,8 +786,8 @@ public final class FarmAtmosphereController {
             snowParticles.append(
                 DriftingWeatherParticle(
                     node: sprite,
-                    velocity: CGVector(dx: -12 + CGFloat(idx % 3) * 6, dy: -46 - CGFloat(idx % 4) * 14),
-                    spinSpeed: (idx % 2 == 0 ? 0.6 : -0.6),
+                    velocity: CGVector(dx: -14 + CGFloat(idx % 3) * 8, dy: -38 - depth * 18 - CGFloat(idx % 4) * 8),
+                    spinSpeed: (idx % 2 == 0 ? 0.75 : -0.75),
                     swayPhase: CGFloat(idx) * 0.55,
                     kind: .snow
                 )
@@ -946,11 +951,35 @@ public final class FarmAtmosphereController {
                 node.zRotation += pool[idx].spinSpeed * cdt
             }
 
-            if pos.y < -480 { pos.y = 480 }
-            if pos.x > 600 { pos.x = -600 }
-            if pos.x < -600 { pos.x = 600 }
+            if pos.y < -290 { pos.y = 290 }
+            if pos.x > 520 { pos.x = -520 }
+            if pos.x < -520 { pos.x = 520 }
             node.position = pos
         }
+    }
+
+    private func makeRainStreakTexture() -> SKTexture {
+        let w = 8
+        let h = 48
+        var pixels = [UInt8](repeating: 0, count: w * h * 4)
+        let halfW = Double(w) * 0.5
+        for y in 0..<h {
+            // Vertical gradient: bright rounded drop tip at bottom (y=0), tapered soft tail upward (y=h-1)
+            let v = Double(y) / Double(h - 1)
+            let tailFade = pow(1.0 - v, 1.35)
+            let tipBoost = y < 6 ? Double(y + 1) / 6.0 : 1.0
+            for x in 0..<w {
+                let dx = abs((Double(x) + 0.5 - halfW) / halfW)
+                let core = max(0.0, 1.0 - dx * dx)
+                let a = min(1.0, core * tailFade * tipBoost * 1.15)
+                let i = (y * w + x) * 4
+                pixels[i] = 224
+                pixels[i + 1] = 240
+                pixels[i + 2] = 255
+                pixels[i + 3] = UInt8(a * 255.0)
+            }
+        }
+        return SKTexture(data: Data(pixels), size: CGSize(width: w, height: h))
     }
 
     private func makeSoftSnowflakeTexture() -> SKTexture {
@@ -961,14 +990,18 @@ public final class FarmAtmosphereController {
             for x in 0..<size {
                 let dx = (Double(x) + 0.5 - half) / half
                 let dy = (Double(y) + 0.5 - half) / half
-                let dist = sqrt(dx * dx + dy * dy)
-                let a = max(0.0, min(1.0, (1.0 - dist) * 1.45))
-                let soft = a * a
+                let r = sqrt(dx * dx + dy * dy)
+                let angle = atan2(dy, dx)
+                // Crisp 6-pointed star crystal + soft glowing core
+                let spokes = pow(abs(cos(angle * 3.0)), 6.0)
+                let crystal = max(0.0, 1.0 - r * 1.12) * (0.55 + 0.45 * spokes)
+                let core = max(0.0, 1.0 - r * 2.0)
+                let a = min(1.0, max(crystal, core) * 1.35)
                 let i = (y * size + x) * 4
-                pixels[i] = 248
-                pixels[i + 1] = 252
+                pixels[i] = 255
+                pixels[i + 1] = 255
                 pixels[i + 2] = 255
-                pixels[i + 3] = UInt8(soft * 255.0)
+                pixels[i + 3] = UInt8(a * 255.0)
             }
         }
         return SKTexture(data: Data(pixels), size: CGSize(width: size, height: size))

@@ -38,12 +38,15 @@ public enum FarmCommand: Equatable, Sendable {
 
     // Expansion & Decorations (Build Mode)
     case unlockLandZone(zoneId: String)
+    case buyExtraPlotPermit
     case buyDecoration(decorationId: String)
     case placeDecoration(decorationId: String, origin: GridCoord, rotation: Int = 0)
     case moveDecoration(instanceId: UUID, to: GridCoord, rotation: Int? = nil)
     case rotateDecoration(instanceId: UUID)
     case moveBuilding(instanceId: UUID, to: GridCoord)
     case movePen(penId: UUID, to: GridCoord)
+    case demolishBuilding(instanceId: UUID)
+    case demolishPen(penId: UUID)
     case removePlacedDecoration(instanceId: UUID)
 
     // Quests & Daily

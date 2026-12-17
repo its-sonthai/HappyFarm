@@ -70,9 +70,9 @@
     }
   ],
   "decorations": [
-    { "id": "deco_wood_fence", "name": { "en": "Wooden Fence", "vi": "Hàng Rào Gỗ" }, "costCoins": 35, "costGems": 0, "unlockLevel": 4, "charmScore": 3, "footprint": { "width": 1, "height": 1 }, "accentColorHex": "#A6754B" },
-    { "id": "deco_stone_path", "name": { "en": "Cobble Path", "vi": "Đường Lát Đá" }, "costCoins": 25, "costGems": 0, "unlockLevel": 4, "charmScore": 2, "footprint": { "width": 1, "height": 1 }, "accentColorHex": "#C8BFA8" },
-    { "id": "deco_daisy_patch", "name": { "en": "Daisy Flowerbed", "vi": "Khóm Hoa Cúc" }, "costCoins": 60, "costGems": 0, "unlockLevel": 4, "charmScore": 5, "footprint": { "width": 1, "height": 1 }, "accentColorHex": "#F9E076" },
+    { "id": "deco_wood_fence", "name": { "en": "Wooden Fence", "vi": "Hàng Rào Gỗ" }, "costCoins": 35, "costGems": 0, "unlockLevel": 1, "charmScore": 3, "footprint": { "width": 1, "height": 1 }, "accentColorHex": "#A6754B" },
+    { "id": "deco_stone_path", "name": { "en": "Cobble Path", "vi": "Đường Lát Đá" }, "costCoins": 25, "costGems": 0, "unlockLevel": 1, "charmScore": 2, "footprint": { "width": 1, "height": 1 }, "accentColorHex": "#C8BFA8" },
+    { "id": "deco_daisy_patch", "name": { "en": "Daisy Flowerbed", "vi": "Khóm Hoa Cúc" }, "costCoins": 60, "costGems": 0, "unlockLevel": 1, "charmScore": 5, "footprint": { "width": 1, "height": 1 }, "accentColorHex": "#F9E076" },
     { "id": "deco_flower_arch", "name": { "en": "Flower Arch", "vi": "Vòm Hoa" }, "costCoins": 180, "costGems": 0, "unlockLevel": 7, "charmScore": 12, "footprint": { "width": 2, "height": 1 }, "accentColorHex": "#F48FB1" },
     { "id": "deco_garden_lamp", "name": { "en": "Warm Garden Lamp", "vi": "Đèn Vườn Ấm Áp" }, "costCoins": 140, "costGems": 0, "unlockLevel": 7, "charmScore": 10, "footprint": { "width": 1, "height": 1 }, "accentColorHex": "#FFD166" },
     { "id": "deco_cozy_well", "name": { "en": "Stone Wishing Well", "vi": "Giếng Nước Cổ" }, "costCoins": 360, "costGems": 0, "unlockLevel": 11, "charmScore": 20, "footprint": { "width": 2, "height": 2 }, "accentColorHex": "#8FA7B3" },

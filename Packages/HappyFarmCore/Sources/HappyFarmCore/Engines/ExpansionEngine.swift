@@ -1,6 +1,9 @@
 import Foundation
 
 public enum ExpansionEngine {
+    public static let bonusPlotsPerLandZone = 6
+    public static let extraPlotPermitCost = 120
+    public static let maxTotalFarmPlots = 100
     public static func upgradeStorage(
         bucket: StorageBucket,
         state: inout FarmState,
@@ -54,11 +57,26 @@ public enum ExpansionEngine {
         }
 
         state.world.unlockedZoneIds.insert(zoneId)
+        state.world.availablePlotsToPlace += bonusPlotsPerLandZone
         // Clear any perimeter boundary obstacles assigned to this newly unlocked zone
         for (obsId, obs) in state.world.naturalObstacles where obs.zoneId == zoneId {
             state.world.naturalObstacles.removeValue(forKey: obsId)
         }
         return .success([.zoneUnlocked(zoneId: zoneId)])
+    }
+
+    public static func buyExtraPlotPermit(
+        state: inout FarmState
+    ) -> Result<[GameEvent], GameError> {
+        let currentTotal = state.world.plots.count + state.world.availablePlotsToPlace
+        guard currentTotal < maxTotalFarmPlots else {
+            return .failure(.maxUpgradeReached)
+        }
+        if case .failure(let error) = EconomyLedger.spendCoins(extraPlotPermitCost, state: &state) {
+            return .failure(error)
+        }
+        state.world.availablePlotsToPlace += 1
+        return .success([.plotPermitPurchased(costCoins: extraPlotPermitCost, availablePlots: state.world.availablePlotsToPlace)])
     }
 
     public static func buyDecoration(
@@ -214,6 +232,39 @@ public enum ExpansionEngine {
         pen.origin = origin
         state.world.pens[penId] = pen
         return .success([.structureMoved(instanceId: penId, origin: origin)])
+    }
+
+    public static func demolishBuilding(
+        instanceId: UUID,
+        state: inout FarmState,
+        catalog: GameCatalog
+    ) -> Result<[GameEvent], GameError> {
+        guard let removed = state.world.buildings.removeValue(forKey: instanceId) else {
+            return .failure(.entityNotFound(instanceId))
+        }
+        let refund = max(0, (catalog.building(id: removed.buildingId)?.buildCost ?? 0) / 2)
+        if refund > 0 {
+            EconomyLedger.earnCoins(refund, state: &state)
+        }
+        return .success([.structureDemolished(instanceId: instanceId, refundCoins: refund)])
+    }
+
+    public static func demolishPen(
+        penId: UUID,
+        state: inout FarmState,
+        catalog: GameCatalog
+    ) -> Result<[GameEvent], GameError> {
+        guard let removed = state.world.pens.removeValue(forKey: penId) else {
+            return .failure(.entityNotFound(penId))
+        }
+        let def = catalog.animal(id: removed.animalId)
+        let penRefund = (def?.penBuildCost ?? 0) / 2
+        let animalRefund = (removed.animals.count * (def?.animalCost ?? 0)) / 2
+        let refund = max(0, penRefund + animalRefund)
+        if refund > 0 {
+            EconomyLedger.earnCoins(refund, state: &state)
+        }
+        return .success([.structureDemolished(instanceId: penId, refundCoins: refund)])
     }
 
     public static func removePlacedDecoration(

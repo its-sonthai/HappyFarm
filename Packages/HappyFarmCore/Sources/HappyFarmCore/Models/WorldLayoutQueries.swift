@@ -86,8 +86,6 @@ public enum WorldLayoutQueries {
         guard isTileInBounds(coord, catalog: catalog) else { return .outOfBounds }
         if catalog.world.farmhouseRect.contains(coord) { return .farmhouse }
         if catalog.world.orderBoardRect.contains(coord) { return .orderBoard }
-        if storageBarnRect.contains(coord) { return .storageBarn }
-        if marketStallRect.contains(coord) { return .marketStall }
         guard isTileUnlocked(coord, state: state, catalog: catalog) else { return .locked }
         if farmhouseCourtyardRect(catalog: catalog).contains(coord) { return .courtyardStone }
 
@@ -133,9 +131,7 @@ public enum WorldLayoutQueries {
     ) -> [GridRect] {
         var rects: [GridRect] = [
             farmhouseCourtyardRect(catalog: catalog),
-            catalog.world.orderBoardRect,
-            storageBarnRect,
-            marketStallRect
+            catalog.world.orderBoardRect
         ]
 
         for plot in state.world.plots.values where plot.id != ignoringEntityId {
