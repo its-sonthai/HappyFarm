@@ -525,5 +525,20 @@ final class AnimationAndSceneIntegrationTests: XCTestCase {
         XCTAssertTrue(scene.atmosphere.cameraOverlayNode.isHidden)
         scene.environmentEffectsEnabled = true
         XCTAssertFalse(scene.atmosphere.cameraOverlayNode.isHidden)
+
+        // 5. All 7 weathers & 6 time-of-day states drive smooth real visual transitions
+        XCTAssertEqual(FarmWeather.allCases.count, 7)
+        XCTAssertEqual(FarmTimeOfDay.allCases.count, 6)
+        scene.configureEnvironment(
+            timeOfDay: .night,
+            weather: .snowy,
+            intensity: .medium,
+            autoDayNight: false,
+            autoWeather: false,
+            weatherEffectsEnabled: true
+        )
+        for _ in 0..<75 { scene.stepSimulation(deltaTime: 1.0 / 30.0) }
+        XCTAssertGreaterThan(scene.atmosphere.activeSnowParticleCount, 12)
+        XCTAssertGreaterThan(scene.atmosphere.currentLanternGlowAlpha, 0.85)
     }
 }

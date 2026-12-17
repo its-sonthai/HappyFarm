@@ -128,9 +128,42 @@ jobs:
           (cd build/ipa && zip -r -q ../HappyFarm-unsigned.ipa Payload)
           ls -lh build/HappyFarm-unsigned.ipa
 
-      - name: Upload HappyFarm IPA Artifact
+      - name: Upload HappyFarm IPA Artifact (Release - No Tester Mode)
         uses: actions/upload-artifact@v4
         with:
           name: HappyFarm-iOS-IPA
           path: build/HappyFarm-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Build Unsigned Tester Debug IPA (iPhone ARM64 - Tester Mode Enabled)
+        run: |
+          set -euo pipefail
+          if ! xcodebuild build \
+            -project HappyFarm.xcodeproj \
+            -scheme HappyFarm \
+            -configuration Debug \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedDataDebug \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee ipa-debug-build.log; then
+            echo ""
+            echo "================ DEBUG IPA BUILD ERRORS ================"
+            grep -n -E "(: error:|fatal error:)" ipa-debug-build.log | tail -n 100 || true
+            echo "========================================================"
+            exit 1
+          fi
+
+          rm -rf build/ipa-debug build/HappyFarm-Tester-Debug-unsigned.ipa
+          mkdir -p build/ipa-debug/Payload
+          cp -R build/DerivedDataDebug/Build/Products/Debug-iphoneos/HappyFarm.app build/ipa-debug/Payload/
+          (cd build/ipa-debug && zip -r -q ../HappyFarm-Tester-Debug-unsigned.ipa Payload)
+          ls -lh build/HappyFarm-Tester-Debug-unsigned.ipa
+
+      - name: Upload HappyFarm Tester Debug IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HappyFarm-Tester-Debug-IPA
+          path: build/HappyFarm-Tester-Debug-unsigned.ipa
           if-no-files-found: error

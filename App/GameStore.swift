@@ -110,11 +110,69 @@ public final class GameStore {
         self.scene.onInteraction = { [weak self] event in
             self?.handleSceneInteraction(event)
         }
+        self.scene.atmosphere.onThunderClap = { [weak self] in
+            guard let self else { return }
+            if self.preferences.ambientSoundEnabled && self.preferences.rainSoundEnabled {
+                CozyAudioService.shared.play(.thunder)
+            }
+        }
+        self.scene.atmosphere.onWeatherAutoChanged = { [weak self] nextWeather in
+            guard let self else { return }
+            self.preferences.syncAudioAmbience(activeWeather: nextWeather)
+        }
+        self.preferences.onEnvironmentPreferenceChanged = { [weak self] in
+            self?.syncEnvironmentFromPreferences()
+        }
+        syncEnvironmentFromPreferences()
+        if self.preferences.cameraFollowByDefault {
+            self.scene.isCameraFollowingPlayer = true
+        }
 
         self.storeManager.onVerifiedReceipt = { [weak self] receipt in
             self?.applyVerifiedReceipt(receipt)
         }
         self.storeManager.start()
+    }
+
+    public func syncEnvironmentFromPreferences() {
+        let now = clock.now()
+        let activeTime = preferences.autoDayNightEnabled
+            ? FarmTimeOfDay.from(date: now)
+            : preferences.manualTimeOfDay
+        scene.environmentEffectsEnabled = preferences.environmentEffectsEnabled
+        scene.configureEnvironment(
+            timeOfDay: activeTime,
+            weather: preferences.manualWeather,
+            intensity: preferences.weatherIntensity,
+            autoDayNight: preferences.autoDayNightEnabled,
+            autoWeather: preferences.autoWeatherEnabled,
+            weatherEffectsEnabled: preferences.weatherEffectsEnabled
+        )
+        preferences.syncAudioAmbience(activeWeather: scene.atmosphere.weather)
+    }
+
+    public func applyEnvironmentSettings(
+        timeOfDay: FarmTimeOfDay,
+        weather: FarmWeather,
+        intensity: FarmWeatherIntensity,
+        autoDayNight: Bool,
+        autoWeather: Bool,
+        weatherEffectsEnabled: Bool
+    ) {
+        preferences.autoDayNightEnabled = autoDayNight
+        preferences.autoWeatherEnabled = autoWeather
+        preferences.weatherEffectsEnabled = weatherEffectsEnabled
+        preferences.weatherIntensity = intensity
+        preferences.manualTimeOfDay = timeOfDay
+        preferences.manualWeather = weather
+        syncEnvironmentFromPreferences()
+    }
+
+    public func restorePreviousWeather() {
+        let prev = preferences.previousWeather
+        preferences.autoWeatherEnabled = false
+        preferences.manualWeather = prev
+        syncEnvironmentFromPreferences()
     }
 
     public func clearSelections() {
@@ -831,8 +889,13 @@ public final class GameStore {
     // MARK: - #if DEBUG Isolated Tester Mode Sandbox
 
     #if DEBUG
+    private static let testerSnapshotDefaultsKey = "happyfarm.debug.savedTestStateJSON"
+
     public var testerTimeScale: Double { controllableClock.speedMultiplier }
     public var isTesterTimePaused: Bool { controllableClock.isPaused }
+    public var hasSavedTesterState: Bool {
+        UserDefaults.standard.data(forKey: Self.testerSnapshotDefaultsKey) != nil
+    }
 
     public func setTesterSandbox(enabled: Bool) {
         guard enabled != isTesterSandboxActive else { return }
@@ -881,7 +944,35 @@ public final class GameStore {
         scene.setDebugOverlayOptions(options)
     }
 
+    public func saveCurrentTesterState() {
+        if !isTesterSandboxActive { setTesterSandbox(enabled: true) }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        if let data = try? encoder.encode(state) {
+            UserDefaults.standard.set(data, forKey: Self.testerSnapshotDefaultsKey)
+            showToast("Saved current test state (isolated from production save)", isError: false)
+        }
+    }
+
+    public func loadSavedTesterState() {
+        guard let data = UserDefaults.standard.data(forKey: Self.testerSnapshotDefaultsKey) else {
+            showToast("No saved test snapshot yet", isError: true)
+            return
+        }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        if let loaded = try? decoder.decode(FarmState.self, from: data) {
+            if !isTesterSandboxActive { setTesterSandbox(enabled: true) }
+            state = loaded
+            let now = clock.now()
+            currentTime = now
+            scene.sync(state: state, catalog: catalog, now: now)
+            showToast("Loaded saved test state", isError: false)
+        }
+    }
+
     public func resetTesterSandboxData() {
+        UserDefaults.standard.removeObject(forKey: Self.testerSnapshotDefaultsKey)
         if !isTesterSandboxActive { setTesterSandbox(enabled: true) }
         let now = clock.now()
         state = InitialFarmStateFactory.makeInitialState(
@@ -891,6 +982,66 @@ public final class GameStore {
         )
         scene.sync(state: state, catalog: catalog, now: now)
         scene.centerCameraOnFarm(catalog: catalog)
+        showToast("Test sandbox reset to Level 1", isError: false)
+    }
+
+    public func restoreDefaultGameState() {
+        setTesterSandbox(enabled: false)
+        resetFarm()
+    }
+
+    public func forceTesterWeather(_ weather: FarmWeather) {
+        preferences.environmentEffectsEnabled = true
+        preferences.weatherEffectsEnabled = true
+        preferences.autoWeatherEnabled = false
+        preferences.manualWeather = weather
+        syncEnvironmentFromPreferences()
+        if weather == .storm && preferences.ambientSoundEnabled && preferences.rainSoundEnabled {
+            CozyAudioService.shared.play(.thunder)
+        } else {
+            CozyAudioService.shared.play(.atmosphereShift)
+        }
+        showToast("Forced Weather: \(weather.localizedTitle(language: state.player.language))", isError: false)
+    }
+
+    public func forceTesterTimeOfDay(_ time: FarmTimeOfDay) {
+        preferences.environmentEffectsEnabled = true
+        preferences.autoDayNightEnabled = false
+        preferences.manualTimeOfDay = time
+        syncEnvironmentFromPreferences()
+        CozyAudioService.shared.play(.atmosphereShift)
+        showToast("Forced Time: \(time.localizedTitle(language: state.player.language))", isError: false)
+    }
+
+    public func testWeatherTransitions() {
+        preferences.environmentEffectsEnabled = true
+        preferences.weatherEffectsEnabled = true
+        preferences.autoWeatherEnabled = false
+        scene.environmentEffectsEnabled = true
+        scene.atmosphere.weatherEffectsEnabled = true
+        scene.atmosphere.startWeatherTransitionDemo()
+        preferences.syncAudioAmbience(activeWeather: scene.atmosphere.weather)
+        showToast("Testing live weather transitions across all 7 states!", isError: false)
+    }
+
+    public func testAutomaticWeatherCycle() {
+        preferences.environmentEffectsEnabled = true
+        preferences.weatherEffectsEnabled = true
+        preferences.autoWeatherEnabled = true
+        scene.environmentEffectsEnabled = true
+        scene.atmosphere.weatherEffectsEnabled = true
+        scene.atmosphere.autoWeatherEnabled = true
+        let next = scene.atmosphere.advanceAutomaticWeatherCycle()
+        preferences.syncAudioAmbience(activeWeather: next)
+        showToast("Auto Weather Cycle -> \(next.localizedTitle(language: state.player.language))", isError: false)
+    }
+
+    public func resetTesterWeatherToDefault() {
+        let now = clock.now()
+        preferences.resetEnvironmentToDefault(now: now)
+        scene.atmosphere.resetToDefaultAtmosphere(now: now)
+        syncEnvironmentFromPreferences()
+        showToast("Weather & Atmosphere reset to default", isError: false)
     }
 
     public func triggerTesterCompanionAITest() {
@@ -900,7 +1051,12 @@ public final class GameStore {
     }
 
     public func testerDebugReport() -> String {
-        TesterEngine.exportDebugSummary(state: state, catalog: catalog, now: currentTime)
+        let base = TesterEngine.exportDebugSummary(state: state, catalog: catalog, now: currentTime)
+        return """
+        \(base)
+        Weather: \(scene.atmosphere.weather.rawValue) (Auto: \(scene.atmosphere.autoWeatherEnabled), Intensity: \(scene.atmosphere.weatherIntensity.rawValue))
+        TimeOfDay: \(scene.atmosphere.timeOfDay.rawValue) (Auto: \(scene.atmosphere.autoDayNightEnabled))
+        """
     }
     #endif
 }

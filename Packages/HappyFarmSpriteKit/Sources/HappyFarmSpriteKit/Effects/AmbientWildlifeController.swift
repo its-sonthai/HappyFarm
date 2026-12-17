@@ -191,8 +191,8 @@ public final class AmbientWildlifeController {
         guard dt > 0 else { return }
         let cdt = CGFloat(dt)
 
-        // 1. Update Butterflies (active during daylight & golden hour in fair weather)
-        let butterflyTargetAlpha: CGFloat = (timeOfDay == .twilight || weather == .sunshower) ? 0.0 : 0.95
+        // 1. Update Butterflies (active during daylight & sunset in fair weather; hidden at night/rain/storm/snow)
+        let butterflyTargetAlpha: CGFloat = (timeOfDay == .night || weather.hasRain || weather == .snowy) ? 0.0 : 0.95
         let alphaStep = min(1.0, cdt * 2.5)
         for idx in butterflies.indices {
             let actor = butterflies[idx]
@@ -217,8 +217,8 @@ public final class AmbientWildlifeController {
             }
         }
 
-        // 2. Update Soaring Songbirds (quiet in heavy rain or deep twilight)
-        let birdAllowed = (timeOfDay != .twilight && weather != .sunshower)
+        // 2. Update Soaring Songbirds (quiet in rain, storm, snow, or deep night)
+        let birdAllowed = (timeOfDay != .night && !weather.hasRain && weather != .snowy)
         for idx in songbirds.indices {
             let cycle = songbirds[idx].flightDuration + songbirds[idx].cooldownDuration
             songbirds[idx].timer = (songbirds[idx].timer + dt).truncatingRemainder(dividingBy: cycle)

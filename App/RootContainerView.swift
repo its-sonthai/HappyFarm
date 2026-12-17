@@ -83,8 +83,23 @@ struct RootContainerView: View {
             onExitBuildMode: {
                 store.exitBuildMode()
             },
+            onApplyEnvironment: { timeOfDay, weather, intensity, autoDayNight, autoWeather, weatherFX in
+                store.applyEnvironmentSettings(
+                    timeOfDay: timeOfDay,
+                    weather: weather,
+                    intensity: intensity,
+                    autoDayNight: autoDayNight,
+                    autoWeather: autoWeather,
+                    weatherEffectsEnabled: weatherFX
+                )
+            },
+            onRestorePreviousWeather: {
+                store.restorePreviousWeather()
+            },
+            isTesterSandboxActive: testerSandboxFlag,
             onOpenTesterMode: testerOpenHandler
         )
+        .preferredColorScheme(.light)
         #if DEBUG
         .sheet(isPresented: $showTesterMode) {
             TesterModeSheet(
@@ -93,14 +108,29 @@ struct RootContainerView: View {
                 isSandboxActive: store.isTesterSandboxActive,
                 timeScale: store.testerTimeScale,
                 isTimePaused: store.isTesterTimePaused,
+                currentWeather: store.scene.atmosphere.weather,
+                currentTimeOfDay: store.scene.atmosphere.timeOfDay,
                 debugOptions: store.testerDebugOptions,
                 debugReport: store.testerDebugReport(),
+                hasSavedTestState: store.hasSavedTesterState,
                 onToggleSandbox: { store.setTesterSandbox(enabled: $0) },
                 onAddLevels: { delta in
                     store.runTesterAction { s, c, _ in TesterEngine.addLevels(delta, to: &s, catalog: c) }
                 },
                 onSetLevel: { lv in
                     store.runTesterAction { s, c, _ in TesterEngine.setLevel(lv, to: &s, catalog: c) }
+                },
+                onUnlockAllLevels: {
+                    store.runTesterAction { s, c, _ in TesterEngine.unlockAllLevels(state: &s, catalog: c) }
+                },
+                onUnlockAllBuildings: {
+                    store.runTesterAction { s, c, _ in TesterEngine.unlockAllBuildings(state: &s, catalog: c) }
+                },
+                onUnlockAllCrops: {
+                    store.runTesterAction { s, c, _ in TesterEngine.unlockAllCrops(state: &s, catalog: c) }
+                },
+                onUnlockAllAnimals: {
+                    store.runTesterAction { s, c, _ in TesterEngine.unlockAllAnimals(state: &s, catalog: c) }
                 },
                 onUnlockAllContent: {
                     store.runTesterAction { s, c, _ in TesterEngine.unlockAllContent(state: &s, catalog: c) }
@@ -148,6 +178,21 @@ struct RootContainerView: View {
                 },
                 onEnableBuildMode: { store.enterBuildMode() },
                 onUpdateDebugOptions: { store.updateTesterDebugOptions($0) },
+                onForceWeather: { weather in
+                    store.forceTesterWeather(weather)
+                },
+                onForceTimeOfDay: { tod in
+                    store.forceTesterTimeOfDay(tod)
+                },
+                onTestWeatherTransitions: {
+                    store.testWeatherTransitions()
+                },
+                onTestAutoWeatherCycle: {
+                    store.testAutomaticWeatherCycle()
+                },
+                onResetWeather: {
+                    store.resetTesterWeatherToDefault()
+                },
                 onSpawnAllAnimals: {
                     store.runTesterAction { s, c, _ in TesterEngine.spawnAllAnimals(state: &s, catalog: c) }
                 },
@@ -163,11 +208,17 @@ struct RootContainerView: View {
                 onResetDailyMissions: {
                     store.runTesterAction { s, c, now in TesterEngine.resetDailyMissions(state: &s, catalog: c, now: now) }
                 },
+                onTriggerRewards: {
+                    store.runTesterAction { s, c, _ in TesterEngine.triggerBonusRewards(state: &s, catalog: c) }
+                },
                 onTestCompanionAI: { store.triggerTesterCompanionAITest() },
+                onSaveTestState: { store.saveCurrentTesterState() },
+                onLoadTestState: { store.loadSavedTesterState() },
                 onResetTestData: { store.resetTesterSandboxData() },
+                onRestoreDefaultState: { store.restoreDefaultGameState() },
                 onClose: { showTesterMode = false }
             )
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.large])
         }
         #endif
         .task(id: scenePhase) {
@@ -184,6 +235,14 @@ struct RootContainerView: View {
                 store.onSceneEnteredBackground()
             }
         }
+    }
+
+    private var testerSandboxFlag: Bool {
+        #if DEBUG
+        return store.isTesterSandboxActive
+        #else
+        return false
+        #endif
     }
 
     private var testerOpenHandler: (() -> Void)? {

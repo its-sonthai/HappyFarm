@@ -229,6 +229,24 @@ public final class FarmScene: SKScene {
         atmosphere.setAtmosphere(timeOfDay: timeOfDay, weather: weather, autoSync: autoSync)
     }
 
+    public func configureEnvironment(
+        timeOfDay: FarmTimeOfDay,
+        weather: FarmWeather,
+        intensity: FarmWeatherIntensity,
+        autoDayNight: Bool,
+        autoWeather: Bool,
+        weatherEffectsEnabled: Bool
+    ) {
+        atmosphere.configureEnvironment(
+            timeOfDay: timeOfDay,
+            weather: weather,
+            intensity: intensity,
+            autoDayNight: autoDayNight,
+            autoWeather: autoWeather,
+            weatherEffectsEnabled: weatherEffectsEnabled
+        )
+    }
+
     public func callCompanionToFarmer() {
         companionPetNode?.forceRepathNow()
         companionPetNode?.triggerPlayfulReaction(duration: 0.45)

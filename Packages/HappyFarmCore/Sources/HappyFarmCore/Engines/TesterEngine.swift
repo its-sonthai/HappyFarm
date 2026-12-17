@@ -40,9 +40,54 @@ public enum TesterEngine {
         state.player.xp = 0
     }
 
+    public static func unlockAllLevels(state: inout FarmState, catalog: GameCatalog) {
+        setLevel(catalog.maxLevel, to: &state, catalog: catalog)
+    }
+
+    public static func unlockAllBuildings(state: inout FarmState, catalog: GameCatalog) {
+        let maxReq = catalog.buildings.map(\.unlockLevel).max() ?? catalog.maxLevel
+        if state.player.level < maxReq {
+            setLevel(maxReq, to: &state, catalog: catalog)
+        }
+        let origins: [GridCoord] = [
+            GridCoord(x: 14, y: 16), GridCoord(x: 17, y: 16), GridCoord(x: 14, y: 19),
+            GridCoord(x: 17, y: 19), GridCoord(x: 20, y: 16)
+        ]
+        for (idx, def) in catalog.buildings.enumerated() where idx < origins.count {
+            let exists = state.world.buildings.values.contains { $0.buildingId == def.id }
+            if !exists {
+                let building = ProductionBuildingState(
+                    id: UUID(),
+                    buildingId: def.id,
+                    origin: origins[idx],
+                    queue: [],
+                    completedOutputs: []
+                )
+                state.world.buildings[building.id] = building
+            }
+        }
+    }
+
+    public static func unlockAllCrops(state: inout FarmState, catalog: GameCatalog) {
+        let maxReq = catalog.crops.map(\.unlockLevel).max() ?? catalog.maxLevel
+        if state.player.level < maxReq {
+            setLevel(maxReq, to: &state, catalog: catalog)
+        }
+        addAllSeeds(quantity: 20, to: &state, catalog: catalog)
+    }
+
+    public static func unlockAllAnimals(state: inout FarmState, catalog: GameCatalog) {
+        let maxReq = catalog.animals.map(\.unlockLevel).max() ?? catalog.maxLevel
+        if state.player.level < maxReq {
+            setLevel(maxReq, to: &state, catalog: catalog)
+        }
+        spawnAllAnimals(state: &state, catalog: catalog)
+    }
+
     public static func unlockAllContent(state: inout FarmState, catalog: GameCatalog) {
         setLevel(catalog.maxLevel, to: &state, catalog: catalog)
         unlockAllLand(state: &state, catalog: catalog)
+        unlockAllBuildings(state: &state, catalog: catalog)
         unlockAllPets(state: &state, catalog: catalog)
         addAllSeeds(quantity: 25, to: &state, catalog: catalog)
         addAllMaterials(quantity: 25, to: &state, catalog: catalog)
@@ -234,6 +279,14 @@ public enum TesterEngine {
         state.quests.lastDailyResetDayKey = "force_reset"
         QuestEngine.refreshDailyIfNeeded(state: &state, catalog: catalog, now: now)
         state.quests.lastDailyRewardClaimDayKey = nil
+    }
+
+    public static func triggerBonusRewards(state: inout FarmState, catalog: GameCatalog) {
+        state.player.coins += 2_500
+        state.player.gems += 25
+        _ = EconomyLedger.grantXP(150, state: &state, catalog: catalog)
+        state.storage.items["seed_strawberry", default: 0] += 5
+        state.storage.items["seed_pumpkin", default: 0] += 5
     }
 
     public static func exportDebugSummary(state: FarmState, catalog: GameCatalog, now: Date) -> String {

@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import HappyFarmSpriteKit
 
 public enum CozySoundEffect: Sendable, CaseIterable {
     case tap
@@ -15,6 +16,7 @@ public enum CozySoundEffect: Sendable, CaseIterable {
     case unlockFanfare
     case birdChirp
     case atmosphereShift
+    case thunder
 }
 
 /// Lightweight, zero-dependency procedural cozy audio engine built on AVAudioEngine.
@@ -55,13 +57,25 @@ public final class CozyAudioService {
     private let engine = AVAudioEngine()
     private let sfxPlayer = AVAudioPlayerNode()
     private let bgmPlayer = AVAudioPlayerNode()
+    private let rainPlayer = AVAudioPlayerNode()
+    private let windPlayer = AVAudioPlayerNode()
     private let sampleRate: Double = 44_100
     private var audioFormat: AVAudioFormat?
     private var sfxBuffers: [CozySoundEffect: AVAudioPCMBuffer] = [:]
     private var bgmBuffer: AVAudioPCMBuffer?
+    private var rainLoopBuffer: AVAudioPCMBuffer?
+    private var windLoopBuffer: AVAudioPCMBuffer?
     private var isEngineConfigured = false
     private var isEngineUnavailable = false
     private var isPausedForBackground = false
+
+    public private(set) var activeRainAudioVolume: Float = 0.0
+    public private(set) var activeWindAudioVolume: Float = 0.0
+    private var lastWeather: FarmWeather = .sunny
+    private var lastIntensity: FarmWeatherIntensity = .medium
+    private var lastAmbientEnabled: Bool = true
+    private var lastRainEnabled: Bool = true
+    private var lastWindEnabled: Bool = true
 
     public init() {}
 
@@ -89,10 +103,79 @@ public final class CozyAudioService {
         }
     }
 
+    public func updateWeatherAmbience(
+        weather: FarmWeather,
+        intensity: FarmWeatherIntensity,
+        ambientEnabled: Bool,
+        rainEnabled: Bool,
+        windEnabled: Bool
+    ) {
+        lastWeather = weather
+        lastIntensity = intensity
+        lastAmbientEnabled = ambientEnabled
+        lastRainEnabled = rainEnabled
+        lastWindEnabled = windEnabled
+
+        let rainTarget: Float = {
+            guard ambientEnabled, rainEnabled, sfxVolume > 0.001, !isPausedForBackground else { return 0.0 }
+            let base: Float
+            switch weather {
+            case .rainy: base = 0.16
+            case .heavyRain: base = 0.28
+            case .storm: base = 0.34
+            default: base = 0.0
+            }
+            return min(0.55, base * intensity.audioMultiplier * sfxVolume)
+        }()
+
+        let windTarget: Float = {
+            guard ambientEnabled, windEnabled, sfxVolume > 0.001, !isPausedForBackground else { return 0.0 }
+            let base: Float
+            switch weather {
+            case .cloudy: base = 0.09
+            case .foggy: base = 0.11
+            case .snowy: base = 0.15
+            case .heavyRain: base = 0.14
+            case .storm: base = 0.30
+            default: base = 0.0
+            }
+            return min(0.48, base * intensity.audioMultiplier * sfxVolume)
+        }()
+
+        activeRainAudioVolume = rainTarget
+        activeWindAudioVolume = windTarget
+
+        guard ensureEngineStarted() else { return }
+
+        rainPlayer.volume = rainTarget
+        if rainTarget > 0.001, let rainLoopBuffer {
+            if !rainPlayer.isPlaying {
+                rainPlayer.stop()
+                rainPlayer.scheduleBuffer(rainLoopBuffer, at: nil, options: .loops, completionHandler: nil)
+                rainPlayer.play()
+            }
+        } else if rainPlayer.isPlaying {
+            rainPlayer.pause()
+        }
+
+        windPlayer.volume = windTarget
+        if windTarget > 0.001, let windLoopBuffer {
+            if !windPlayer.isPlaying {
+                windPlayer.stop()
+                windPlayer.scheduleBuffer(windLoopBuffer, at: nil, options: .loops, completionHandler: nil)
+                windPlayer.play()
+            }
+        } else if windPlayer.isPlaying {
+            windPlayer.pause()
+        }
+    }
+
     public func pauseForBackground() {
         isPausedForBackground = true
         if bgmPlayer.isPlaying { bgmPlayer.pause() }
         if sfxPlayer.isPlaying { sfxPlayer.pause() }
+        if rainPlayer.isPlaying { rainPlayer.pause() }
+        if windPlayer.isPlaying { windPlayer.pause() }
         if engine.isRunning { engine.pause() }
     }
 
@@ -104,6 +187,13 @@ public final class CozyAudioService {
             if bgmVolume > 0.001 {
                 startBGMIfReady()
             }
+            updateWeatherAmbience(
+                weather: lastWeather,
+                intensity: lastIntensity,
+                ambientEnabled: lastAmbientEnabled,
+                rainEnabled: lastRainEnabled,
+                windEnabled: lastWindEnabled
+            )
         } catch {
             // Gracefully ignore when audio hardware is unavailable
         }
@@ -125,6 +215,22 @@ public final class CozyAudioService {
             return nil
         }
         return makePastoralLoopBuffer(format: format)
+    }
+
+    /// Generates the seamless procedural rain ambience loop buffer.
+    public func synthesizeRainLoopBuffer() -> AVAudioPCMBuffer? {
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1) else {
+            return nil
+        }
+        return makeAmbientNoiseLoopBuffer(format: format, duration: 4.0, smoothing: 0.72, gain: 0.24, swellHz: 0.5)
+    }
+
+    /// Generates the seamless procedural wind ambience loop buffer.
+    public func synthesizeWindLoopBuffer() -> AVAudioPCMBuffer? {
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1) else {
+            return nil
+        }
+        return makeAmbientNoiseLoopBuffer(format: format, duration: 5.0, smoothing: 0.94, gain: 0.26, swellHz: 0.28)
     }
 
     // MARK: - Engine Setup
@@ -167,8 +273,12 @@ public final class CozyAudioService {
 
         engine.attach(sfxPlayer)
         engine.attach(bgmPlayer)
+        engine.attach(rainPlayer)
+        engine.attach(windPlayer)
         engine.connect(sfxPlayer, to: engine.mainMixerNode, format: format)
         engine.connect(bgmPlayer, to: engine.mainMixerNode, format: format)
+        engine.connect(rainPlayer, to: engine.mainMixerNode, format: format)
+        engine.connect(windPlayer, to: engine.mainMixerNode, format: format)
 
         buildBuffers(format: format)
 
@@ -188,6 +298,8 @@ public final class CozyAudioService {
             sfxBuffers[effect] = makeBuffer(for: effect, format: format)
         }
         bgmBuffer = makePastoralLoopBuffer(format: format)
+        rainLoopBuffer = makeAmbientNoiseLoopBuffer(format: format, duration: 4.0, smoothing: 0.72, gain: 0.24, swellHz: 0.5)
+        windLoopBuffer = makeAmbientNoiseLoopBuffer(format: format, duration: 5.0, smoothing: 0.94, gain: 0.26, swellHz: 0.28)
     }
 
     private func makeBuffer(for effect: CozySoundEffect, format: AVAudioFormat) -> AVAudioPCMBuffer? {
@@ -280,7 +392,63 @@ public final class CozyAudioService {
                 SynthNote(freqStart: 987.77, freqEnd: 987.77, start: 0.06, duration: 0.22, gain: 0.26, warmth: 0.34),
                 SynthNote(freqStart: 1318.5, freqEnd: 1318.5, start: 0.12, duration: 0.26, gain: 0.22, warmth: 0.36)
             ])
+        case .thunder:
+            return makeThunderBuffer(format: format)
         }
+    }
+
+    private func makeThunderBuffer(format: AVAudioFormat) -> AVAudioPCMBuffer? {
+        let duration = 1.4
+        let frameCount = AVAudioFrameCount(duration * sampleRate)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount) else { return nil }
+        buffer.frameLength = frameCount
+        guard let samples = buffer.floatChannelData?[0] else { return nil }
+
+        var seed: UInt64 = 0x517cc1b727220a95
+        var lowPass = 0.0
+        for frame in 0..<Int(frameCount) {
+            let t = Double(frame) / sampleRate
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            let white = (Double(Int64(bitPattern: seed)) / Double(Int64.max))
+            lowPass = lowPass * 0.97 + white * 0.03
+            let rumble = sin(2.0 * Double.pi * (52.0 - t * 14.0) * t) * 0.35 + lowPass * 3.8
+            let crack = t < 0.09 ? white * (1.0 - t / 0.09) * 0.32 : 0.0
+            let env = min(1.0, t / 0.03) * exp(-t * 2.1)
+            samples[frame] = Float(tanh((rumble + crack) * env * 1.15)) * 0.90
+        }
+        return buffer
+    }
+
+    private func makeAmbientNoiseLoopBuffer(
+        format: AVAudioFormat,
+        duration: Double,
+        smoothing: Double,
+        gain: Double,
+        swellHz: Double
+    ) -> AVAudioPCMBuffer? {
+        let frameCount = AVAudioFrameCount(duration * sampleRate)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount) else { return nil }
+        buffer.frameLength = frameCount
+        guard let samples = buffer.floatChannelData?[0] else { return nil }
+
+        var seed: UInt64 = smoothing > 0.85 ? 0x9e3779b97f4a7c15 : 0x6a09e667f3bcc908
+        var filtered = 0.0
+        let edgeFrames = min(Int(sampleRate * 0.08), Int(frameCount) / 4)
+        for frame in 0..<Int(frameCount) {
+            let t = Double(frame) / sampleRate
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            let white = (Double(Int64(bitPattern: seed)) / Double(Int64.max))
+            filtered = filtered * smoothing + white * (1.0 - smoothing)
+            let swell = 0.72 + 0.28 * sin(2.0 * Double.pi * swellHz * t)
+            var edge = 1.0
+            if frame < edgeFrames {
+                edge = Double(frame) / Double(edgeFrames)
+            } else if frame > Int(frameCount) - edgeFrames {
+                edge = Double(Int(frameCount) - frame) / Double(edgeFrames)
+            }
+            samples[frame] = Float(tanh(filtered * 4.0 * swell * gain * edge)) * 0.90
+        }
+        return buffer
     }
 
     private struct SynthNote {

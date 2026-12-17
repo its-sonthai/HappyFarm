@@ -47,6 +47,9 @@ public struct MainFarmView: View {
     public let onConfirmBuildPreview: () -> Void
     public let onRemoveSelectedBuildDecoration: () -> Void
     public let onExitBuildMode: () -> Void
+    public let onApplyEnvironment: ((FarmTimeOfDay, FarmWeather, FarmWeatherIntensity, Bool, Bool, Bool) -> Void)?
+    public let onRestorePreviousWeather: (() -> Void)?
+    public let isTesterSandboxActive: Bool
     public let onOpenTesterMode: (() -> Void)?
 
     @State private var showSeedShop = false
@@ -104,6 +107,9 @@ public struct MainFarmView: View {
         onConfirmBuildPreview: @escaping () -> Void = {},
         onRemoveSelectedBuildDecoration: @escaping () -> Void = {},
         onExitBuildMode: @escaping () -> Void = {},
+        onApplyEnvironment: ((FarmTimeOfDay, FarmWeather, FarmWeatherIntensity, Bool, Bool, Bool) -> Void)? = nil,
+        onRestorePreviousWeather: (() -> Void)? = nil,
+        isTesterSandboxActive: Bool = false,
         onOpenTesterMode: (() -> Void)? = nil
     ) {
         self.state = state
@@ -144,6 +150,9 @@ public struct MainFarmView: View {
         self.onConfirmBuildPreview = onConfirmBuildPreview
         self.onRemoveSelectedBuildDecoration = onRemoveSelectedBuildDecoration
         self.onExitBuildMode = onExitBuildMode
+        self.onApplyEnvironment = onApplyEnvironment
+        self.onRestorePreviousWeather = onRestorePreviousWeather
+        self.isTesterSandboxActive = isTesterSandboxActive
         self.onOpenTesterMode = onOpenTesterMode
     }
 
@@ -661,12 +670,15 @@ public struct MainFarmView: View {
                 onClose: { showSettings = false },
                 currentTimeOfDay: scene.atmosphere.timeOfDay,
                 currentWeather: scene.atmosphere.weather,
-                isAutoAtmosphere: scene.atmosphere.autoSyncClock,
+                isAutoAtmosphere: scene.atmosphere.autoDayNightEnabled,
                 onSetAtmosphere: { timeOfDay, weather, autoSync in
                     scene.setAtmosphere(timeOfDay: timeOfDay, weather: weather, autoSync: autoSync)
-                }
+                },
+                onApplyEnvironment: onApplyEnvironment,
+                onRestorePreviousWeather: onRestorePreviousWeather,
+                onOpenTesterMode: onOpenTesterMode
             )
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.large])
         }
         .sheet(isPresented: $showGemShop) {
             GemShopSheet(
@@ -887,19 +899,31 @@ public struct MainFarmView: View {
                 .buttonStyle(CozyPressButtonStyle())
 
                 #if DEBUG
-                if let onOpenTesterMode {
+                if preferences.testerModeEnabled, let onOpenTesterMode {
                     Button {
                         CozyHaptics.lightTap()
                         onOpenTesterMode()
                     } label: {
-                        Text("TEST")
-                            .font(.system(size: 10, weight: .black, design: .rounded))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 7)
-                            .background(Color(hex: "#D64550"))
-                            .clipShape(Capsule())
-                            .overlay(Capsule().stroke(Color(hex: "#5A3825"), lineWidth: 1.6))
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(isTesterSandboxActive ? Color(hex: "#7CFC00") : Color(hex: "#FFE074"))
+                                .frame(width: 7, height: 7)
+                            Text("TEST MODE")
+                                .font(.system(size: 10, weight: .black, design: .rounded))
+                                .foregroundStyle(.white)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(
+                            LinearGradient(
+                                colors: [Color(hex: "#D64550"), Color(hex: "#A82834")],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(Color(hex: "#5A3825"), lineWidth: 1.6))
+                        .shadow(color: Color.black.opacity(0.22), radius: 3, x: 0, y: 1.5)
                     }
                     .buttonStyle(CozyPressButtonStyle())
                 }

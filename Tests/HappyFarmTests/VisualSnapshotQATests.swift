@@ -107,6 +107,35 @@ final class VisualSnapshotQATests: XCTestCase {
             attachment.lifetime = .keepAlways
             add(attachment)
         }
+
+        // Capture Landscape Settings Sheet visual snapshot (verifies high-contrast cozy palette even in Dark Mode!)
+        let settingsSize = CGSize(width: 852, height: 393)
+        let settingsView = SettingsSheet(
+            state: store.state,
+            catalog: catalog,
+            preferences: store.preferences,
+            onRenameFarm: { _ in },
+            onSetLanguage: { _ in },
+            onSaveNow: {},
+            onResetFarm: {},
+            onClose: {},
+            currentTimeOfDay: store.scene.atmosphere.timeOfDay,
+            currentWeather: store.scene.atmosphere.weather,
+            isAutoAtmosphere: store.scene.atmosphere.autoDayNightEnabled
+        )
+        let host = UIHostingController(rootView: settingsView)
+        host.overrideUserInterfaceStyle = .dark
+        host.view.frame = CGRect(origin: .zero, size: settingsSize)
+        host.view.layoutIfNeeded()
+        let settingsRenderer = UIGraphicsImageRenderer(size: settingsSize)
+        let settingsImg = settingsRenderer.image { _ in
+            host.view.drawHierarchy(in: host.view.bounds, afterScreenUpdates: true)
+        }
+        XCTAssertGreaterThan(settingsImg.size.width, 600)
+        let settingsAttachment = XCTAttachment(image: settingsImg)
+        settingsAttachment.name = "SettingsSheet_DarkModeHost_Landscape"
+        settingsAttachment.lifetime = .keepAlways
+        add(settingsAttachment)
         #endif
     }
 }
