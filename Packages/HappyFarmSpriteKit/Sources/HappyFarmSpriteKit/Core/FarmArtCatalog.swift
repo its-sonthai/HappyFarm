@@ -273,7 +273,14 @@ public enum FarmArtCatalog {
         guard let image = UIImage(contentsOfFile: url.path) else { return nil }
         let tex = SKTexture(image: image)
         #elseif canImport(AppKit)
-        guard let image = NSImage(contentsOfFile: url.path) else { return nil }
+        guard let representation = NSBitmapImageRep(contentsOf: url) else { return nil }
+        let image = NSImage(
+            size: NSSize(
+                width: representation.pixelsWide,
+                height: representation.pixelsHigh
+            )
+        )
+        image.addRepresentation(representation)
         let tex = SKTexture(image: image)
         #else
         return nil
@@ -293,7 +300,14 @@ public enum FarmArtCatalog {
         guard let uiImage = UIImage(contentsOfFile: url.path) else { return nil }
         let image = Image(uiImage: uiImage)
         #elseif canImport(AppKit)
-        guard let nsImage = NSImage(contentsOfFile: url.path) else { return nil }
+        guard let representation = NSBitmapImageRep(contentsOf: url) else { return nil }
+        let nsImage = NSImage(
+            size: NSSize(
+                width: representation.pixelsWide,
+                height: representation.pixelsHigh
+            )
+        )
+        nsImage.addRepresentation(representation)
         let image = Image(nsImage: nsImage)
         #else
         return nil
