@@ -958,94 +958,112 @@ public final class FarmAtmosphereController {
         }
     }
 
-    private func makeRainStreakTexture() -> SKTexture {
-        let w = 8
-        let h = 48
+    /// Builds a SpriteKit texture with strict premultiplied RGBA8 alpha via CGImage.
+    /// Prevents SpriteKit/Metal additive-white rectangle artifacts where transparent pixels (alpha == 0)
+    /// must carry (R=0, G=0, B=0, A=0).
+    private func makePremultipliedTexture(
+        width w: Int,
+        height h: Int,
+        pixelColor: (_ x: Int, _ y: Int) -> (r: Double, g: Double, b: Double, a: Double)
+    ) -> SKTexture {
         var pixels = [UInt8](repeating: 0, count: w * h * 4)
-        let halfW = Double(w) * 0.5
         for y in 0..<h {
-            // Vertical gradient: bright rounded drop tip at bottom (y=0), tapered soft tail upward (y=h-1)
-            let v = Double(y) / Double(h - 1)
-            let tailFade = pow(1.0 - v, 1.35)
-            let tipBoost = y < 6 ? Double(y + 1) / 6.0 : 1.0
             for x in 0..<w {
-                let dx = abs((Double(x) + 0.5 - halfW) / halfW)
-                let core = max(0.0, 1.0 - dx * dx)
-                let a = min(1.0, core * tailFade * tipBoost * 1.15)
+                let c = pixelColor(x, y)
+                let a = max(0.0, min(1.0, c.a))
                 let i = (y * w + x) * 4
-                pixels[i] = 224
-                pixels[i + 1] = 240
-                pixels[i + 2] = 255
-                pixels[i + 3] = UInt8(a * 255.0)
+                pixels[i]     = UInt8(max(0, min(255, Int(round(c.r * a * 255.0)))))
+                pixels[i + 1] = UInt8(max(0, min(255, Int(round(c.g * a * 255.0)))))
+                pixels[i + 2] = UInt8(max(0, min(255, Int(round(c.b * a * 255.0)))))
+                pixels[i + 3] = UInt8(max(0, min(255, Int(round(a * 255.0)))))
             }
+        }
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let bitmapInfo = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)
+        if let provider = CGDataProvider(data: Data(pixels) as CFData),
+           let cgImage = CGImage(
+               width: w,
+               height: h,
+               bitsPerComponent: 8,
+               bitsPerPixel: 32,
+               bytesPerRow: w * 4,
+               space: colorSpace,
+               bitmapInfo: bitmapInfo,
+               provider: provider,
+               decode: nil,
+               shouldInterpolate: true,
+               intent: .defaultIntent
+           ) {
+            return SKTexture(cgImage: cgImage)
         }
         return SKTexture(data: Data(pixels), size: CGSize(width: w, height: h))
     }
 
+    private func makeRainStreakTexture() -> SKTexture {
+        let w = 8
+        let h = 48
+        let halfW = Double(w) * 0.5
+        return makePremultipliedTexture(width: w, height: h) { x, y in
+            // Vertical gradient: bright rounded drop tip at bottom (y=h-1 in CG top-down), tapered tail upward
+            let v = Double(h - 1 - y) / Double(h - 1)
+            let tailFade = pow(1.0 - v, 1.45)
+            let tipBoost = (h - 1 - y) < 6 ? Double(h - y) / 6.0 : 1.0
+            let dx = abs((Double(x) + 0.5 - halfW) / halfW)
+            let core = max(0.0, 1.0 - dx * dx)
+            let a = min(1.0, core * tailFade * tipBoost)
+            return (0.86, 0.93, 1.0, a)
+        }
+    }
+
     private func makeSoftSnowflakeTexture() -> SKTexture {
         let size = 32
-        var pixels = [UInt8](repeating: 0, count: size * size * 4)
         let half = Double(size) * 0.5
-        for y in 0..<size {
-            for x in 0..<size {
-                let dx = (Double(x) + 0.5 - half) / half
-                let dy = (Double(y) + 0.5 - half) / half
-                let r = sqrt(dx * dx + dy * dy)
-                let angle = atan2(dy, dx)
-                // Crisp 6-pointed star crystal + soft glowing core
-                let spokes = pow(abs(cos(angle * 3.0)), 6.0)
-                let crystal = max(0.0, 1.0 - r * 1.12) * (0.55 + 0.45 * spokes)
-                let core = max(0.0, 1.0 - r * 2.0)
-                let a = min(1.0, max(crystal, core) * 1.35)
-                let i = (y * size + x) * 4
-                pixels[i] = 255
-                pixels[i + 1] = 255
-                pixels[i + 2] = 255
-                pixels[i + 3] = UInt8(a * 255.0)
+        return makePremultipliedTexture(width: size, height: size) { x, y in
+            let dx = (Double(x) + 0.5 - half) / half
+            let dy = (Double(y) + 0.5 - half) / half
+            let r = sqrt(dx * dx + dy * dy)
+            if r >= 0.95 {
+                return (0.0, 0.0, 0.0, 0.0)
             }
+            let angle = atan2(dy, dx)
+            let spokes = pow(abs(cos(angle * 3.0)), 6.0)
+            let radialFade = max(0.0, 1.0 - r / 0.95)
+            let crystal = radialFade * radialFade * (0.50 + 0.50 * spokes)
+            let core = max(0.0, 1.0 - r * 2.1)
+            let a = min(1.0, max(crystal, core * core))
+            return (1.0, 1.0, 1.0, a)
         }
-        return SKTexture(data: Data(pixels), size: CGSize(width: size, height: size))
     }
 
     private func makeSoftCloudBankTexture() -> SKTexture {
         let w = 64
         let h = 24
-        var pixels = [UInt8](repeating: 0, count: w * h * 4)
-        for y in 0..<h {
-            for x in 0..<w {
-                let nx = (Double(x) + 0.5 - Double(w) * 0.5) / (Double(w) * 0.5)
-                let ny = (Double(y) + 0.5 - Double(h) * 0.5) / (Double(h) * 0.5)
-                let d = sqrt(nx * nx + ny * ny)
-                let a = max(0.0, min(1.0, 1.0 - d))
-                let soft = a * a * 0.72
-                let i = (y * w + x) * 4
-                pixels[i] = 255
-                pixels[i + 1] = 255
-                pixels[i + 2] = 255
-                pixels[i + 3] = UInt8(soft * 255.0)
+        return makePremultipliedTexture(width: w, height: h) { x, y in
+            let nx = (Double(x) + 0.5 - Double(w) * 0.5) / (Double(w) * 0.5)
+            let ny = (Double(y) + 0.5 - Double(h) * 0.5) / (Double(h) * 0.5)
+            let d = sqrt(nx * nx + ny * ny)
+            if d >= 0.96 {
+                return (0.0, 0.0, 0.0, 0.0)
             }
+            let t = max(0.0, 1.0 - d / 0.96)
+            let soft = t * t * t * 0.65
+            return (1.0, 1.0, 1.0, soft)
         }
-        return SKTexture(data: Data(pixels), size: CGSize(width: w, height: h))
     }
 
     private func makeSoftFogTexture() -> SKTexture {
         let w = 64
         let h = 24
-        var pixels = [UInt8](repeating: 0, count: w * h * 4)
-        for y in 0..<h {
-            for x in 0..<w {
-                let nx = (Double(x) + 0.5 - Double(w) * 0.5) / (Double(w) * 0.5)
-                let ny = (Double(y) + 0.5 - Double(h) * 0.5) / (Double(h) * 0.5)
-                let d = sqrt(nx * nx * 0.75 + ny * ny)
-                let a = max(0.0, min(1.0, 1.0 - d))
-                let soft = a * a * 0.65
-                let i = (y * w + x) * 4
-                pixels[i] = 236
-                pixels[i + 1] = 242
-                pixels[i + 2] = 248
-                pixels[i + 3] = UInt8(soft * 255.0)
+        return makePremultipliedTexture(width: w, height: h) { x, y in
+            let nx = (Double(x) + 0.5 - Double(w) * 0.5) / (Double(w) * 0.5)
+            let ny = (Double(y) + 0.5 - Double(h) * 0.5) / (Double(h) * 0.5)
+            let d = sqrt(nx * nx + ny * ny)
+            if d >= 0.96 {
+                return (0.0, 0.0, 0.0, 0.0)
             }
+            let t = max(0.0, 1.0 - d / 0.96)
+            let soft = t * t * t * 0.55
+            return (0.92, 0.95, 0.98, soft)
         }
-        return SKTexture(data: Data(pixels), size: CGSize(width: w, height: h))
     }
 }
