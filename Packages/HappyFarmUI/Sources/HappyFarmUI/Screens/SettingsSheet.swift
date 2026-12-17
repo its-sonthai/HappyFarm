@@ -839,7 +839,7 @@ public struct SettingsSheet: View {
         subtitle: String,
         titleColor: Color? = nil,
         buttonTitle: String,
-        palette: CozyButtonPalette,
+        palette: GlossyButtonPalette,
         action: @escaping () -> Void
     ) -> some View {
         HStack(spacing: 10) {
