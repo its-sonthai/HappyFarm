@@ -212,7 +212,7 @@ final class EconomySimulationAndStressTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(state.player.xp, 0)
         XCTAssertGreaterThanOrEqual(state.player.level, 1)
         XCTAssertLessThanOrEqual(state.player.level, catalog.maxLevel)
-        XCTAssertLessThanOrEqual(state.world.plots.count, 36)
+        XCTAssertLessThanOrEqual(state.world.plots.count, ExpansionEngine.maxTotalFarmPlots)
         XCTAssertTrue(state.storage.items.values.allSatisfy { $0 > 0 })
         XCTAssertTrue(state.storage.storedDecorations.values.allSatisfy { $0 > 0 })
         XCTAssertLessThanOrEqual(state.storage.usedCapacity(for: .silo, catalog: catalog), state.storage.siloCapacity)
