@@ -1,6 +1,6 @@
 import Foundation
 import HappyFarmCore
-import UserNotifications
+@preconcurrency import UserNotifications
 
 @MainActor
 public protocol FarmNotificationScheduling: AnyObject {
